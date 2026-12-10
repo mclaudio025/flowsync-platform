@@ -1012,10 +1012,10 @@ export function AdminConsole() {
                     <option value="PetStore">Pet Shop / Banho & Tosa (PetStore)</option>
                     <option value="NailSalon">Manicure / Nail Design (NailSalon)</option>
                     <option value="BeautySalon">Estética / Beleza (BeautySalon)</option>
+                    <option value="ProfessionalService">Diarista / Eletricista / Técnico / Autônomo (ProfessionalService)</option>
                     <option value="MedicalClinic">Psicólogo / Nutricionista / Clínica (MedicalClinic)</option>
                     <option value="Dentist">Dentista / Odontologia (Dentist)</option>
                     <option value="LegalService">Advogado / Escritório (LegalService)</option>
-                    <option value="ProfessionalService">Profissional Liberal / Consultor / Personal (ProfessionalService)</option>
                     <option value="AutoRepair">Oficina / Automotivo (AutoRepair)</option>
                     <option value="Restaurant">Restaurante / Alimentação (Restaurant)</option>
                   </select>
