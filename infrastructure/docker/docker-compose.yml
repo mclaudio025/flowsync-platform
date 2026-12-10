@@ -1,0 +1,42 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PLATFORM_BASE_DOMAIN: ${PLATFORM_BASE_DOMAIN:-flowsync.local}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+  api:
+    image: node:24-alpine
+    working_dir: /app
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    command: ["sh", "-c", "corepack enable && pnpm --filter @flowsync/api start"]
+    expose:
+      - "4000"
+
+  web:
+    image: node:24-alpine
+    working_dir: /app
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    command: ["sh", "-c", "corepack enable && pnpm --filter @flowsync/web start"]
+    expose:
+      - "3000"
+    depends_on:
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

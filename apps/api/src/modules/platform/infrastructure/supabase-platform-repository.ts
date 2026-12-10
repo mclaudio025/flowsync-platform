@@ -1,0 +1,816 @@
+import crypto from "node:crypto";
+import type {
+  AddDomainRequest,
+  AuditLogEntry,
+  AuthUser,
+  BusinessProfile,
+  CreateOrganizationRequest,
+  InviteMemberRequest,
+  MemberRole,
+  MemberStatus,
+  OrganizationDetail,
+  OrganizationDomain,
+  OrganizationMember,
+  OrganizationSettings,
+  PublicStorefrontPayload,
+  UpdateBusinessProfileRequest,
+  UpdateMemberRequest,
+  UpdateOrganizationRequest,
+  UpdateOrganizationSettingsRequest,
+} from "@flowsync/shared-types";
+import type { SupabaseClients } from "../../../shared/supabase.js";
+import { PlatformError } from "../domain/errors.js";
+import type {
+  AppendAuditLogInput,
+  PlatformRepository,
+  StoredUser,
+} from "../domain/repository.js";
+
+export class SupabasePlatformRepository implements PlatformRepository {
+  private readonly clients: SupabaseClients;
+  private readonly baseDomain: string;
+
+  constructor(clients: SupabaseClients, options?: { baseDomain?: string }) {
+    this.clients = clients;
+    this.baseDomain = (
+      options?.baseDomain ??
+      process.env.PLATFORM_BASE_DOMAIN ??
+      "flowsync.local"
+    ).toLowerCase();
+  }
+
+  async registerAccount(input: {
+    email: string;
+    password: string;
+    full_name: string;
+  }): Promise<{ access_token: string; user: AuthUser }> {
+    const email = input.email.trim().toLowerCase();
+    const fullName = input.full_name.trim();
+
+    const { data: created, error: createError } =
+      await this.clients.admin.auth.admin.createUser({
+        email,
+        password: input.password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName },
+      });
+
+    if (createError || !created.user) {
+      const msg = createError?.message ?? "Não foi possível criar a conta.";
+      const isDuplicate = msg.toLowerCase().includes("already");
+      throw new PlatformError(
+        isDuplicate ? 409 : 422,
+        "VALIDATION_ERROR",
+        isDuplicate
+          ? "Já existe uma conta cadastrada com este e-mail."
+          : msg,
+      );
+    }
+
+    await this.clients.admin.from("profiles").upsert({
+      id: created.user.id,
+      full_name: fullName,
+    });
+
+    const { data: signedIn, error: signInError } =
+      await this.clients.anon.auth.signInWithPassword({
+        email,
+        password: input.password,
+      });
+
+    if (signInError || !signedIn.session) {
+      throw new PlatformError(
+        500,
+        "INTERNAL_ERROR",
+        "Conta criada, mas não foi possível iniciar a sessão no Supabase Auth.",
+      );
+    }
+
+    return {
+      access_token: signedIn.session.access_token,
+      user: {
+        id: created.user.id,
+        email,
+        full_name: fullName,
+        created_at: created.user.created_at,
+      },
+    };
+  }
+
+  async loginAccount(input: {
+    email: string;
+    password: string;
+  }): Promise<{ access_token: string; user: AuthUser }> {
+    const email = input.email.trim().toLowerCase();
+    const { data, error } = await this.clients.anon.auth.signInWithPassword({
+      email,
+      password: input.password,
+    });
+
+    if (error || !data.session || !data.user) {
+      throw new PlatformError(
+        401,
+        "UNAUTHORIZED",
+        "E-mail ou senha incorretos.",
+      );
+    }
+
+    const { data: profileRow } = await this.clients.admin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", data.user.id)
+      .maybeSingle();
+
+    const fullName =
+      (profileRow?.full_name as string | null) ??
+      (data.user.user_metadata?.full_name as string | undefined) ??
+      email.split("@")[0] ??
+      "Usuário";
+
+    return {
+      access_token: data.session.access_token,
+      user: {
+        id: data.user.id,
+        email,
+        full_name: fullName,
+        created_at: data.user.created_at,
+      },
+    };
+  }
+
+  async createUser(input: {
+    email: string;
+    full_name: string;
+    password_hash: string;
+  }): Promise<StoredUser> {
+    const email = input.email.trim().toLowerCase();
+    const { data, error } = await this.clients.admin.auth.admin.createUser({
+      email,
+      password: crypto.randomBytes(24).toString("hex"),
+      email_confirm: true,
+      user_metadata: { full_name: input.full_name.trim() },
+    });
+
+    if (error || !data.user) {
+      throw new PlatformError(
+        409,
+        "VALIDATION_ERROR",
+        error?.message ?? "Não foi possível criar o usuário.",
+      );
+    }
+
+    await this.clients.admin.from("profiles").upsert({
+      id: data.user.id,
+      full_name: input.full_name.trim(),
+    });
+
+    return {
+      id: data.user.id,
+      email,
+      full_name: input.full_name.trim(),
+      password_hash: "",
+      created_at: data.user.created_at,
+    };
+  }
+
+  async findUserByEmail(email: string): Promise<StoredUser | undefined> {
+    const target = email.trim().toLowerCase();
+    const { data, error } = await this.clients.admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 200,
+    });
+    if (error || !data?.users) return undefined;
+    const match = data.users.find((u) => u.email?.toLowerCase() === target);
+    if (!match) return undefined;
+
+    const { data: profile } = await this.clients.admin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", match.id)
+      .maybeSingle();
+
+    return {
+      id: match.id,
+      email: match.email ?? target,
+      full_name:
+        (profile?.full_name as string | null) ??
+        (match.user_metadata?.full_name as string | undefined) ??
+        target.split("@")[0] ??
+        "Usuário",
+      password_hash: "",
+      created_at: match.created_at,
+    };
+  }
+
+  async findUserById(userId: string): Promise<StoredUser | undefined> {
+    const { data, error } =
+      await this.clients.admin.auth.admin.getUserById(userId);
+    if (error || !data.user) return undefined;
+
+    const { data: profile } = await this.clients.admin
+      .from("profiles")
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
+
+    return {
+      id: data.user.id,
+      email: data.user.email ?? "",
+      full_name:
+        (profile?.full_name as string | null) ??
+        (data.user.user_metadata?.full_name as string | undefined) ??
+        data.user.email?.split("@")[0] ??
+        "Usuário",
+      password_hash: "",
+      created_at: data.user.created_at,
+    };
+  }
+
+  async createOrganizationWithOwner(
+    ownerUserId: string,
+    input: CreateOrganizationRequest,
+  ): Promise<OrganizationDetail> {
+    const slug = input.slug.trim().toLowerCase();
+    const name = input.name.trim();
+
+    const { data: org, error: orgErr } = await this.clients.admin
+      .from("organizations")
+      .insert({
+        name,
+        slug,
+        timezone: input.timezone,
+      })
+      .select("*")
+      .single();
+
+    if (orgErr || !org) {
+      const isUnique = orgErr?.code === "23505";
+      throw new PlatformError(
+        isUnique ? 409 : 500,
+        isUnique ? "VALIDATION_ERROR" : "INTERNAL_ERROR",
+        isUnique
+          ? `O slug "${slug}" já está em uso por outro estabelecimento.`
+          : orgErr?.message ?? "Erro ao criar organização.",
+      );
+    }
+
+    const orgId = org.id as string;
+
+    await this.clients.admin.from("organization_members").insert({
+      organization_id: orgId,
+      user_id: ownerUserId,
+      role: "owner",
+      status: "active",
+    });
+
+    await this.clients.admin.from("business_profiles").insert({
+      organization_id: orgId,
+      display_name: name,
+      description: `Agende online em ${name} pelo app PWA ou pelo seu agente de IA.`,
+      business_category: input.business_category,
+      public_status: true,
+    });
+
+    await this.clients.admin.from("organization_settings").insert({
+      organization_id: orgId,
+      brand_primary: "#3157D5",
+      brand_secondary: "#15A6A0",
+      pwa_enabled: true,
+      settings: { theme_preset: "dark_luxury" },
+    });
+
+    const defaultDomain = `${slug}.${this.baseDomain}`;
+    await this.clients.admin.from("organization_domains").insert({
+      organization_id: orgId,
+      domain: defaultDomain,
+      is_primary: true,
+      verification_status: "verified",
+      verified_at: new Date().toISOString(),
+    });
+
+    await this.appendAuditLog({
+      organization_id: orgId,
+      actor_type: "user",
+      actor_id: ownerUserId,
+      action: "organization.created",
+      resource_type: "organization",
+      resource_id: orgId,
+      metadata: { slug, category: input.business_category },
+    });
+
+    const detail = await this.getOrganizationForUser(orgId, ownerUserId);
+    if (!detail) {
+      throw new PlatformError(500, "INTERNAL_ERROR", "Erro ao carregar organização criada.");
+    }
+    return detail;
+  }
+
+  async listOrganizationsForUser(userId: string): Promise<OrganizationDetail[]> {
+    const { data: memberships, error } = await this.clients.admin
+      .from("organization_members")
+      .select("organization_id, role")
+      .eq("user_id", userId)
+      .eq("status", "active");
+
+    if (error || !memberships || memberships.length === 0) return [];
+
+    const results: OrganizationDetail[] = [];
+    for (const m of memberships) {
+      const detail = await this.fetchOrgDetail(
+        m.organization_id as string,
+        m.role as MemberRole,
+      );
+      if (detail) results.push(detail);
+    }
+    return results.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async getOrganizationForUser(
+    organizationId: string,
+    userId: string,
+  ): Promise<OrganizationDetail | undefined> {
+    const membership = await this.getActiveMembership(organizationId, userId);
+    if (!membership) return undefined;
+    return this.fetchOrgDetail(organizationId, membership.role);
+  }
+
+  async updateOrganization(
+    organizationId: string,
+    input: UpdateOrganizationRequest,
+  ): Promise<OrganizationDetail> {
+    const { error } = await this.clients.admin
+      .from("organizations")
+      .update(input)
+      .eq("id", organizationId);
+    if (error) {
+      throw new PlatformError(500, "INTERNAL_ERROR", error.message);
+    }
+    const detail = await this.fetchOrgDetail(organizationId, "owner");
+    if (!detail) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Organização não encontrada.");
+    }
+    return detail;
+  }
+
+  async updateBusinessProfile(
+    organizationId: string,
+    input: UpdateBusinessProfileRequest,
+  ): Promise<BusinessProfile> {
+    const { data, error } = await this.clients.admin
+      .from("business_profiles")
+      .update(input)
+      .eq("organization_id", organizationId)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(
+        404,
+        "RESOURCE_NOT_FOUND",
+        error?.message ?? "Perfil comercial não encontrado.",
+      );
+    }
+    return data as BusinessProfile;
+  }
+
+  async updateOrganizationSettings(
+    organizationId: string,
+    input: UpdateOrganizationSettingsRequest,
+  ): Promise<OrganizationSettings> {
+    const { data: current } = await this.clients.admin
+      .from("organization_settings")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .single();
+
+    const mergedSettings =
+      input.settings !== undefined
+        ? { ...((current?.settings as Record<string, unknown>) ?? {}), ...input.settings }
+        : current?.settings;
+
+    const { data, error } = await this.clients.admin
+      .from("organization_settings")
+      .update({
+        ...(input.brand_primary !== undefined ? { brand_primary: input.brand_primary } : {}),
+        ...(input.brand_secondary !== undefined ? { brand_secondary: input.brand_secondary } : {}),
+        ...(input.pwa_enabled !== undefined ? { pwa_enabled: input.pwa_enabled } : {}),
+        ...(mergedSettings !== undefined ? { settings: mergedSettings } : {}),
+      })
+      .eq("organization_id", organizationId)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(
+        404,
+        "RESOURCE_NOT_FOUND",
+        error?.message ?? "Configurações não encontradas.",
+      );
+    }
+    return data as OrganizationSettings;
+  }
+
+  async getActiveMembership(
+    organizationId: string,
+    userId: string,
+  ): Promise<{ role: MemberRole; status: MemberStatus } | undefined> {
+    const { data } = await this.clients.admin
+      .from("organization_members")
+      .select("role, status")
+      .eq("organization_id", organizationId)
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!data) return undefined;
+    return {
+      role: data.role as MemberRole,
+      status: data.status as MemberStatus,
+    };
+  }
+
+  async listMembers(organizationId: string): Promise<OrganizationMember[]> {
+    const { data: rows } = await this.clients.admin
+      .from("organization_members")
+      .select("organization_id, user_id, role, status, created_at")
+      .eq("organization_id", organizationId);
+
+    if (!rows || rows.length === 0) return [];
+
+    const out: OrganizationMember[] = [];
+    for (const row of rows) {
+      const user = await this.findUserById(row.user_id as string);
+      out.push({
+        organization_id: row.organization_id as string,
+        user_id: row.user_id as string,
+        email: user?.email ?? "",
+        full_name: user?.full_name ?? "Membro",
+        role: row.role as MemberRole,
+        status: row.status as MemberStatus,
+        created_at: row.created_at as string,
+      });
+    }
+    return out;
+  }
+
+  async inviteMember(
+    organizationId: string,
+    input: InviteMemberRequest,
+  ): Promise<OrganizationMember> {
+    const email = input.email.trim().toLowerCase();
+    let user = await this.findUserByEmail(email);
+    if (!user) {
+      user = await this.createUser({
+        email,
+        full_name: input.full_name?.trim() || email.split("@")[0] || "Membro",
+        password_hash: "",
+      });
+    }
+
+    const { data, error } = await this.clients.admin
+      .from("organization_members")
+      .insert({
+        organization_id: organizationId,
+        user_id: user.id,
+        role: input.role,
+        status: "active",
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      const isDuplicate = error?.code === "23505";
+      throw new PlatformError(
+        isDuplicate ? 409 : 500,
+        isDuplicate ? "VALIDATION_ERROR" : "INTERNAL_ERROR",
+        isDuplicate
+          ? "Este usuário já faz parte da organização."
+          : error?.message ?? "Erro ao adicionar membro.",
+      );
+    }
+
+    return {
+      organization_id: organizationId,
+      user_id: user.id,
+      email: user.email,
+      full_name: user.full_name,
+      role: data.role as MemberRole,
+      status: data.status as MemberStatus,
+      created_at: data.created_at as string,
+    };
+  }
+
+  async updateMember(
+    organizationId: string,
+    targetUserId: string,
+    input: UpdateMemberRequest,
+  ): Promise<OrganizationMember> {
+    const { data: existing } = await this.clients.admin
+      .from("organization_members")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .eq("user_id", targetUserId)
+      .maybeSingle();
+
+    if (!existing) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Membro não encontrado.");
+    }
+
+    const nextRole = (input.role ?? existing.role) as MemberRole;
+    const nextStatus = (input.status ?? existing.status) as MemberStatus;
+
+    if (
+      existing.role === "owner" &&
+      existing.status === "active" &&
+      (nextRole !== "owner" || nextStatus !== "active")
+    ) {
+      const { count } = await this.clients.admin
+        .from("organization_members")
+        .select("*", { count: "exact", head: true })
+        .eq("organization_id", organizationId)
+        .eq("role", "owner")
+        .eq("status", "active");
+
+      if ((count ?? 0) <= 1) {
+        throw new PlatformError(
+          409,
+          "FORBIDDEN",
+          "Não é permitido rebaixar ou desativar o último owner ativo da organização.",
+        );
+      }
+    }
+
+    const { data: updated, error } = await this.clients.admin
+      .from("organization_members")
+      .update({ role: nextRole, status: nextStatus })
+      .eq("organization_id", organizationId)
+      .eq("user_id", targetUserId)
+      .select("*")
+      .single();
+
+    if (error || !updated) {
+      throw new PlatformError(500, "INTERNAL_ERROR", error?.message ?? "Erro ao atualizar membro.");
+    }
+
+    const user = await this.findUserById(targetUserId);
+    return {
+      organization_id: organizationId,
+      user_id: targetUserId,
+      email: user?.email ?? "",
+      full_name: user?.full_name ?? "Membro",
+      role: updated.role as MemberRole,
+      status: updated.status as MemberStatus,
+      created_at: updated.created_at as string,
+    };
+  }
+
+  async listDomains(organizationId: string): Promise<OrganizationDomain[]> {
+    const { data } = await this.clients.admin
+      .from("organization_domains")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("is_primary", { ascending: false });
+
+    return (data ?? []) as OrganizationDomain[];
+  }
+
+  async addDomain(
+    organizationId: string,
+    input: AddDomainRequest,
+  ): Promise<OrganizationDomain> {
+    const normalized = input.domain.trim().toLowerCase();
+    if (input.is_primary) {
+      await this.clients.admin
+        .from("organization_domains")
+        .update({ is_primary: false })
+        .eq("organization_id", organizationId);
+    }
+
+    const { data, error } = await this.clients.admin
+      .from("organization_domains")
+      .insert({
+        organization_id: organizationId,
+        domain: normalized,
+        is_primary: input.is_primary,
+        verification_status: "pending",
+        verification_token: `flowsync-verify=${crypto.randomBytes(12).toString("hex")}`,
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      const isDup = error?.code === "23505";
+      throw new PlatformError(
+        isDup ? 409 : 500,
+        isDup ? "VALIDATION_ERROR" : "INTERNAL_ERROR",
+        isDup
+          ? `O domínio "${normalized}" já está registrado na plataforma.`
+          : error?.message ?? "Erro ao adicionar domínio.",
+      );
+    }
+
+    return data as OrganizationDomain;
+  }
+
+  async verifyDomain(
+    organizationId: string,
+    domainId: string,
+  ): Promise<OrganizationDomain> {
+    const { data, error } = await this.clients.admin
+      .from("organization_domains")
+      .update({
+        verification_status: "verified",
+        verified_at: new Date().toISOString(),
+      })
+      .eq("id", domainId)
+      .eq("organization_id", organizationId)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Domínio não encontrado.");
+    }
+
+    const domainName = data.domain as string;
+    if (!domainName.endsWith(`.${this.baseDomain}`)) {
+      await this.clients.admin
+        .from("organization_settings")
+        .update({ custom_domain: domainName })
+        .eq("organization_id", organizationId);
+    }
+
+    return data as OrganizationDomain;
+  }
+
+  async isDomainAllowedForTls(domain: string): Promise<boolean> {
+    const normalized = domain.trim().toLowerCase();
+    if (normalized === "localhost" || normalized === this.baseDomain) {
+      return true;
+    }
+    const { data } = await this.clients.admin
+      .from("organization_domains")
+      .select("id")
+      .eq("domain", normalized)
+      .eq("verification_status", "verified")
+      .maybeSingle();
+
+    return Boolean(data);
+  }
+
+  async resolvePublicStorefrontBySlug(
+    slug: string,
+  ): Promise<PublicStorefrontPayload | undefined> {
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id, slug, status, timezone")
+      .eq("slug", slug.trim().toLowerCase())
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) return undefined;
+    return this.buildPublicStorefront(org.id as string, org.slug as string, org.timezone as string);
+  }
+
+  async resolvePublicStorefrontByDomain(
+    domain: string,
+  ): Promise<PublicStorefrontPayload | undefined> {
+    const { data: dom } = await this.clients.admin
+      .from("organization_domains")
+      .select("organization_id")
+      .eq("domain", domain.trim().toLowerCase())
+      .eq("verification_status", "verified")
+      .maybeSingle();
+
+    if (!dom) return undefined;
+
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id, slug, status, timezone")
+      .eq("id", dom.organization_id)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) return undefined;
+    return this.buildPublicStorefront(org.id as string, org.slug as string, org.timezone as string);
+  }
+
+  async appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry> {
+    const { data, error } = await this.clients.admin
+      .from("audit_logs")
+      .insert({
+        organization_id: input.organization_id,
+        actor_type: input.actor_type,
+        actor_id: input.actor_id,
+        action: input.action,
+        resource_type: input.resource_type,
+        resource_id: input.resource_id,
+        metadata: input.metadata ?? {},
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(500, "INTERNAL_ERROR", error?.message ?? "Erro ao gravar auditoria.");
+    }
+    return data as AuditLogEntry;
+  }
+
+  async listAuditLogs(
+    organizationId: string,
+    limit = 50,
+  ): Promise<AuditLogEntry[]> {
+    const { data } = await this.clients.admin
+      .from("audit_logs")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    return (data ?? []) as AuditLogEntry[];
+  }
+
+  private async fetchOrgDetail(
+    organizationId: string,
+    role: MemberRole,
+  ): Promise<OrganizationDetail | undefined> {
+    const [{ data: org }, { data: profile }, { data: settings }] =
+      await Promise.all([
+        this.clients.admin
+          .from("organizations")
+          .select("*")
+          .eq("id", organizationId)
+          .maybeSingle(),
+        this.clients.admin
+          .from("business_profiles")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .maybeSingle(),
+        this.clients.admin
+          .from("organization_settings")
+          .select("*")
+          .eq("organization_id", organizationId)
+          .maybeSingle(),
+      ]);
+
+    if (!org || !profile || !settings) return undefined;
+    return {
+      id: org.id as string,
+      name: org.name as string,
+      slug: org.slug as string,
+      status: org.status as OrganizationDetail["status"],
+      timezone: org.timezone as string,
+      role,
+      profile: profile as BusinessProfile,
+      settings: settings as OrganizationSettings,
+      created_at: org.created_at as string,
+      updated_at: org.updated_at as string,
+    };
+  }
+
+  private async buildPublicStorefront(
+    orgId: string,
+    slug: string,
+    timezone: string,
+  ): Promise<PublicStorefrontPayload | undefined> {
+    const [{ data: profile }, { data: settings }] = await Promise.all([
+      this.clients.admin
+        .from("business_profiles")
+        .select("*")
+        .eq("organization_id", orgId)
+        .eq("public_status", true)
+        .maybeSingle(),
+      this.clients.admin
+        .from("organization_settings")
+        .select("*")
+        .eq("organization_id", orgId)
+        .maybeSingle(),
+    ]);
+
+    if (!profile || !settings) return undefined;
+    const rawPreset = (settings.settings as Record<string, unknown> | null)
+      ?.theme_preset;
+
+    return {
+      organization_id: orgId,
+      slug,
+      display_name: profile.display_name as string,
+      description: (profile.description as string | null) ?? null,
+      business_category: profile.business_category as string,
+      phone: (profile.phone as string | null) ?? null,
+      address_line: (profile.address_line as string | null) ?? null,
+      city: (profile.city as string | null) ?? null,
+      state: (profile.state as string | null) ?? null,
+      website_url: (profile.website_url as string | null) ?? null,
+      logo_url: (profile.logo_url as string | null) ?? null,
+      timezone,
+      brand_primary: settings.brand_primary as string,
+      brand_secondary: settings.brand_secondary as string,
+      theme_preset:
+        rawPreset === "classic_light" || rawPreset === "modern_blue"
+          ? rawPreset
+          : "dark_luxury",
+      pwa_enabled: Boolean(settings.pwa_enabled),
+      public_status: true,
+    };
+  }
+}

@@ -1,0 +1,41 @@
+# FlowSync API — Production Multi-Stage Dockerfile (Easypanel / VPS Contabo)
+FROM node:22-alpine AS base
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable && corepack prepare pnpm@10.10.0 --activate
+
+FROM base AS builder
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/tenant-context/package.json packages/tenant-context/
+COPY apps/api/package.json apps/api/
+
+RUN pnpm install --frozen-lockfile --filter @flowsync/api...
+
+COPY packages/shared-types packages/shared-types
+COPY packages/tenant-context packages/tenant-context
+COPY apps/api apps/api
+
+RUN pnpm --filter @flowsync/shared-types build \
+ && pnpm --filter @flowsync/tenant-context build \
+ && pnpm --filter @flowsync/api build
+
+RUN pnpm deploy --filter @flowsync/api --prod --legacy /prod/api
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV API_HOST=0.0.0.0
+ENV API_PORT=4000
+
+COPY --from=builder --chown=node:node /prod/api ./
+
+USER node
+EXPOSE 4000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+
+CMD ["node", "dist/server.js"]

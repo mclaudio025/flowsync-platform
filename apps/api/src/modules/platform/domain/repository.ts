@@ -1,0 +1,123 @@
+import type {
+  AddDomainRequest,
+  AuditLogEntry,
+  AuthUser,
+  BusinessProfile,
+  CreateOrganizationRequest,
+  InviteMemberRequest,
+  MemberRole,
+  MemberStatus,
+  OrganizationDetail,
+  OrganizationDomain,
+  OrganizationMember,
+  OrganizationSettings,
+  PublicStorefrontPayload,
+  UpdateBusinessProfileRequest,
+  UpdateMemberRequest,
+  UpdateOrganizationRequest,
+  UpdateOrganizationSettingsRequest,
+} from "@flowsync/shared-types";
+
+export interface StoredUser extends AuthUser {
+  password_hash: string;
+}
+
+export interface AppendAuditLogInput {
+  organization_id: string;
+  actor_type: "user" | "agent" | "system";
+  actor_id: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PlatformRepository {
+  // Optional provider-managed Auth (used by SupabasePlatformRepository)
+  registerAccount?(input: {
+    email: string;
+    password: string;
+    full_name: string;
+  }): Promise<{ access_token: string; user: AuthUser }>;
+  loginAccount?(input: {
+    email: string;
+    password: string;
+  }): Promise<{ access_token: string; user: AuthUser }>;
+
+  // Users
+  createUser(input: {
+    email: string;
+    full_name: string;
+    password_hash: string;
+  }): Promise<StoredUser>;
+  findUserByEmail(email: string): Promise<StoredUser | undefined>;
+  findUserById(userId: string): Promise<StoredUser | undefined>;
+
+  // Organizations & Onboarding
+  createOrganizationWithOwner(
+    ownerUserId: string,
+    input: CreateOrganizationRequest,
+  ): Promise<OrganizationDetail>;
+  listOrganizationsForUser(userId: string): Promise<OrganizationDetail[]>;
+  getOrganizationForUser(
+    organizationId: string,
+    userId: string,
+  ): Promise<OrganizationDetail | undefined>;
+  updateOrganization(
+    organizationId: string,
+    input: UpdateOrganizationRequest,
+  ): Promise<OrganizationDetail>;
+
+  // Profile & White-Label / PWA Settings
+  updateBusinessProfile(
+    organizationId: string,
+    input: UpdateBusinessProfileRequest,
+  ): Promise<BusinessProfile>;
+  updateOrganizationSettings(
+    organizationId: string,
+    input: UpdateOrganizationSettingsRequest,
+  ): Promise<OrganizationSettings>;
+
+  // Memberships & RBAC
+  getActiveMembership(
+    organizationId: string,
+    userId: string,
+  ): Promise<{ role: MemberRole; status: MemberStatus } | undefined>;
+  listMembers(organizationId: string): Promise<OrganizationMember[]>;
+  inviteMember(
+    organizationId: string,
+    input: InviteMemberRequest,
+  ): Promise<OrganizationMember>;
+  updateMember(
+    organizationId: string,
+    targetUserId: string,
+    input: UpdateMemberRequest,
+  ): Promise<OrganizationMember>;
+
+  // Domains (Multi-domain & Caddy On-Demand TLS)
+  listDomains(organizationId: string): Promise<OrganizationDomain[]>;
+  addDomain(
+    organizationId: string,
+    input: AddDomainRequest,
+  ): Promise<OrganizationDomain>;
+  verifyDomain(
+    organizationId: string,
+    domainId: string,
+  ): Promise<OrganizationDomain>;
+  isDomainAllowedForTls(domain: string): Promise<boolean>;
+
+  // Public Discovery (Storefront / Meta Muse)
+  resolvePublicStorefrontBySlug(
+    slug: string,
+  ): Promise<PublicStorefrontPayload | undefined>;
+  resolvePublicStorefrontByDomain(
+    domain: string,
+  ): Promise<PublicStorefrontPayload | undefined>;
+
+  // Audit Logs
+  appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry>;
+  listAuditLogs(
+    organizationId: string,
+    limit?: number,
+  ): Promise<AuditLogEntry[]>;
+}

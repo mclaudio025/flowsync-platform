@@ -1,0 +1,22 @@
+{
+  # On-Demand TLS for customer custom domains & short platform subdomains (ADR-016)
+  on_demand_tls {
+    ask http://api:4000/api/v1/internal/domains/verify
+  }
+}
+
+# API REST & Agent Gateway
+api.{$PLATFORM_BASE_DOMAIN:flowsync.local} {
+  reverse_proxy api:4000
+}
+
+# Multi-tenant Storefronts (PWA/SSR) & Admin — both subdomains and verified custom domains
+https:// {
+  tls {
+    on_demand
+  }
+  reverse_proxy web:3000 {
+    header_up Host {http.request.host}
+    header_up X-Forwarded-Proto {http.request.scheme}
+  }
+}

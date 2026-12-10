@@ -1,0 +1,1896 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import type {
+  AuditLogEntry,
+  AuthUser,
+  BookingRecord,
+  CreateBookingRequest,
+  Customer,
+  FiscalInvoice,
+  FiscalProviderName,
+  FiscalReductionCategory,
+  MemberRole,
+  OrganizationDetail,
+  OrganizationDomain,
+  OrganizationFiscalProfile,
+  OrganizationMember,
+  Professional,
+  ServiceItem,
+  StorefrontThemePreset,
+  TaxRegime,
+} from "@flowsync/shared-types";
+import { Button, EmptyState, StatusBadge } from "@flowsync/design-system";
+import { CalendarBoard } from "@/components/admin/CalendarBoard";
+import "@/components/admin/admin.css";
+import {
+  IconCalendar,
+  IconFileText,
+  IconGlobe,
+  IconLogOut,
+  IconMenu,
+  IconPalette,
+  IconScissors,
+  IconShield,
+  IconSparkles,
+  IconUser,
+  IconUsers,
+} from "@/components/icons";
+import { ApiClientError, platformApi } from "@/lib/api-client";
+
+const SESSION_STORAGE_KEY = "flowsync_admin_token";
+
+type AdminSection =
+  | "calendar"
+  | "services"
+  | "professionals"
+  | "customers"
+  | "fiscal"
+  | "brand"
+  | "profile"
+  | "members"
+  | "domains"
+  | "audit";
+
+const cardStyle: React.CSSProperties = {
+  backgroundColor: "#FFFFFF",
+  border: "1px solid #E4E8F0",
+  borderRadius: "14px",
+  padding: "24px",
+};
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "10px 12px",
+  borderRadius: "8px",
+  border: "1px solid #E4E8F0",
+  fontSize: "14px",
+  backgroundColor: "#FFFFFF",
+  color: "#172033",
+};
+
+const labelStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "6px",
+  fontSize: "13px",
+  fontWeight: 600,
+  color: "#172033",
+};
+
+function todayIsoDate(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function slugify(input: string): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+function formatBrl(cents: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(cents / 100);
+}
+
+export function AdminConsole() {
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [orgs, setOrgs] = useState<OrganizationDetail[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
+  const [activeSection, setActiveSection] = useState<AdminSection>("calendar");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [banner, setBanner] = useState<{
+    tone: "success" | "danger";
+    text: string;
+  } | null>(null);
+
+  // Auth
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authEmail, setAuthEmail] = useState("demo@flowsync.local");
+  const [authPassword, setAuthPassword] = useState("FlowSync123!");
+  const [authFullName, setAuthFullName] = useState("");
+
+  // Onboarding
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgSlug, setNewOrgSlug] = useState("");
+  const [newOrgCategory, setNewOrgCategory] = useState("HairSalon");
+
+  // Business Core state
+  const [calendarDate, setCalendarDate] = useState<string>(todayIsoDate());
+  const [services, setServices] = useState<ServiceItem[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+
+  // New service / professional / customer forms
+  const [svcName, setSvcName] = useState("");
+  const [svcCategory, setSvcCategory] = useState("Corte");
+  const [svcDuration, setSvcDuration] = useState("40");
+  const [svcPriceReais, setSvcPriceReais] = useState("55");
+  const [svcDeposit, setSvcDeposit] = useState(false);
+
+  const [proName, setProName] = useState("");
+  const [proSpecialty, setProSpecialty] = useState("Barbeiro Especialista");
+  const [proColor, setProColor] = useState("#C99746");
+
+  const [custName, setCustName] = useState("");
+  const [custPhone, setCustPhone] = useState("");
+
+  // Platform Core sub-resources
+  const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [domains, setDomains] = useState<OrganizationDomain[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
+  // Fiscal Core (NFS-e Padrão Nacional 2027)
+  const [fiscalProfile, setFiscalProfile] =
+    useState<OrganizationFiscalProfile | null>(null);
+  const [fiscalInvoices, setFiscalInvoices] = useState<FiscalInvoice[]>([]);
+  const [taxRegime, setTaxRegime] = useState<TaxRegime>("mei");
+  const [fiscalCnpj, setFiscalCnpj] = useState("");
+  const [municipalReg, setMunicipalReg] = useState("");
+  const [cityIbge, setCityIbge] = useState("2304400");
+  const [defaultNbs, setDefaultNbs] = useState("1.2201.11.00");
+  const [reductionCat, setReductionCat] =
+    useState<FiscalReductionCategory>("none");
+  const [fiscalProvider, setFiscalProvider] =
+    useState<FiscalProviderName>("sandbox_nacional");
+
+  // Profile & Brand forms
+  const [displayName, setDisplayName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("HairSalon");
+  const [phone, setPhone] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [city, setCity] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [publicStatus, setPublicStatus] = useState(true);
+
+  const [brandPrimary, setBrandPrimary] = useState("#C99746");
+  const [brandSecondary, setBrandSecondary] = useState("#15A6A0");
+  const [themePreset, setThemePreset] =
+    useState<StorefrontThemePreset>("dark_luxury");
+  const [pwaEnabled, setPwaEnabled] = useState(true);
+
+  // Member & Domain forms
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRole, setInviteRole] = useState<MemberRole>("member");
+  const [customDomain, setCustomDomain] = useState("");
+
+  const activeOrg = orgs.find((o) => o.id === selectedOrgId) ?? orgs[0];
+  const isOrgAdmin =
+    activeOrg?.role === "owner" || activeOrg?.role === "admin";
+  const accentColor = activeOrg?.settings.brand_primary ?? "#3157D5";
+
+  const showMessage = (tone: "success" | "danger", text: string) => {
+    setBanner({ tone, text });
+  };
+
+  const syncOrgForms = useCallback((org: OrganizationDetail | undefined) => {
+    if (!org) return;
+    setDisplayName(org.profile.display_name);
+    setDescription(org.profile.description ?? "");
+    setCategory(org.profile.business_category);
+    setPhone(org.profile.phone ?? "");
+    setAddressLine(org.profile.address_line ?? "");
+    setCity(org.profile.city ?? "");
+    setStateCode(org.profile.state ?? "");
+    setPublicStatus(org.profile.public_status);
+    setBrandPrimary(org.settings.brand_primary);
+    setBrandSecondary(org.settings.brand_secondary);
+    setPwaEnabled(org.settings.pwa_enabled);
+    const savedPreset = org.settings.settings?.theme_preset;
+    setThemePreset(
+      savedPreset === "classic_light" || savedPreset === "modern_blue"
+        ? savedPreset
+        : "dark_luxury",
+    );
+  }, []);
+
+  const loadSession = useCallback(async (sessionToken: string) => {
+    setLoading(true);
+    try {
+      const me = await platformApi.me(sessionToken);
+      setUser(me.user);
+      setOrgs(me.organizations);
+      setSelectedOrgId((prev) => {
+        const exists = me.organizations.some((o) => o.id === prev);
+        return exists ? prev : (me.organizations[0]?.id ?? "");
+      });
+    } catch {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      setToken(null);
+      setUser(null);
+      setOrgs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadOrgData = useCallback(
+    async (sessionToken: string, org: OrganizationDetail, date: string) => {
+      try {
+        const [
+          svcRes,
+          proRes,
+          custRes,
+          bookRes,
+          membersRes,
+          domainsRes,
+        ] = await Promise.all([
+          platformApi.listServices(sessionToken, org.id),
+          platformApi.listProfessionals(sessionToken, org.id),
+          platformApi.listCustomers(sessionToken, org.id),
+          platformApi.listBookings(sessionToken, org.id, date),
+          platformApi.listMembers(sessionToken, org.id),
+          platformApi.listDomains(sessionToken, org.id),
+        ]);
+        setServices(svcRes.services);
+        setProfessionals(proRes.professionals);
+        setCustomers(custRes.customers);
+        setBookings(bookRes.bookings);
+        setMembers(membersRes.members);
+        setDomains(domainsRes.domains);
+
+        if (org.role === "owner" || org.role === "admin" || org.role === "manager") {
+          const [fpRes, invRes] = await Promise.all([
+            platformApi.getFiscalProfile(sessionToken, org.id),
+            platformApi.listFiscalInvoices(sessionToken, org.id),
+          ]);
+          setFiscalProfile(fpRes.profile);
+          setFiscalInvoices(invRes.invoices);
+          setTaxRegime(fpRes.profile.tax_regime);
+          setFiscalCnpj(fpRes.profile.cnpj_or_technical_cnpj ?? "");
+          setMunicipalReg(fpRes.profile.municipal_registration ?? "");
+          setCityIbge(fpRes.profile.city_ibge_code ?? "2304400");
+          setDefaultNbs(fpRes.profile.default_nbs_code ?? "1.2201.11.00");
+          setReductionCat(fpRes.profile.reduction_category);
+          setFiscalProvider(fpRes.profile.provider);
+        } else {
+          setFiscalProfile(null);
+          setFiscalInvoices([]);
+        }
+
+        if (org.role === "owner" || org.role === "admin") {
+          const auditRes = await platformApi.listAuditLogs(
+            sessionToken,
+            org.id,
+          );
+          setAuditLogs(auditRes.logs);
+        } else {
+          setAuditLogs([]);
+        }
+      } catch (err) {
+        showMessage(
+          "danger",
+          err instanceof Error ? err.message : "Erro ao carregar dados.",
+        );
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (saved) {
+      setToken(saved);
+      void loadSession(saved);
+    }
+  }, [loadSession]);
+
+  useEffect(() => {
+    syncOrgForms(activeOrg);
+    if (token && activeOrg) {
+      void loadOrgData(token, activeOrg, calendarDate);
+    }
+  }, [activeOrg, calendarDate, token, syncOrgForms, loadOrgData]);
+
+  async function handleAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBanner(null);
+    setLoading(true);
+    try {
+      const res =
+        authMode === "login"
+          ? await platformApi.login({
+              email: authEmail,
+              password: authPassword,
+            })
+          : await platformApi.register({
+              email: authEmail,
+              password: authPassword,
+              full_name: authFullName,
+            });
+      sessionStorage.setItem(SESSION_STORAGE_KEY, res.access_token);
+      setToken(res.access_token);
+      await loadSession(res.access_token);
+    } catch (err) {
+      const msg =
+        err instanceof ApiClientError
+          ? err.message
+          : "API indisponível em localhost:4000. Inicie o servidor com pnpm dev.";
+      showMessage("danger", msg);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    setToken(null);
+    setUser(null);
+    setOrgs([]);
+    setSelectedOrgId("");
+    setBanner(null);
+  }
+
+  async function handleCreateOrg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    try {
+      const res = await platformApi.createOrganization(token, {
+        name: newOrgName,
+        slug: newOrgSlug || slugify(newOrgName),
+        business_category: newOrgCategory,
+        timezone: "America/Fortaleza",
+      });
+      await loadSession(token);
+      setSelectedOrgId(res.organization.id);
+      setShowOnboarding(false);
+      setNewOrgName("");
+      setNewOrgSlug("");
+      showMessage("success", `Estabelecimento "${res.organization.name}" criado!`);
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao criar.");
+    }
+  }
+
+  async function handleCreateBooking(input: CreateBookingRequest) {
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.createAdminBooking(token, activeOrg.id, input);
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Agendamento confirmado na agenda.");
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao agendar.",
+      );
+      throw err;
+    }
+  }
+
+  async function handleCancelBooking(bookingId: string) {
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.cancelBooking(token, activeOrg.id, bookingId);
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Agendamento cancelado e horário liberado.");
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao cancelar.",
+      );
+    }
+  }
+
+  async function handleCreateService(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      const priceCents = Math.round(Number(svcPriceReais.replace(",", ".")) * 100);
+      await platformApi.createService(token, activeOrg.id, {
+        name: svcName,
+        category: svcCategory,
+        duration_minutes: Number(svcDuration) || 40,
+        price_cents: Number.isFinite(priceCents) ? priceCents : 5000,
+        requires_deposit: svcDeposit,
+        deposit_cents: svcDeposit ? Math.round(priceCents * 0.3) : null,
+      });
+      setSvcName("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Serviço cadastrado e publicado no App PWA / Meta Muse.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar serviço.");
+    }
+  }
+
+  async function handleCreateProfessional(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.createProfessional(token, activeOrg.id, {
+        name: proName,
+        specialty: proSpecialty,
+        avatar_color: proColor,
+        work_start_hour: 8,
+        work_end_hour: 19,
+      });
+      setProName("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Profissional adicionado à grade de agenda.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao adicionar profissional.");
+    }
+  }
+
+  async function handleCreateCustomer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.createCustomer(token, activeOrg.id, {
+        full_name: custName,
+        phone: custPhone,
+      });
+      setCustName("");
+      setCustPhone("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Cliente cadastrado.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao cadastrar cliente.");
+    }
+  }
+
+  async function handleSaveBrand(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.updateSettings(token, activeOrg.id, {
+        brand_primary: brandPrimary,
+        brand_secondary: brandSecondary,
+        pwa_enabled: pwaEnabled,
+        settings: { theme_preset: themePreset },
+      });
+      await loadSession(token);
+      showMessage("success", "Tema White-Label e PWA atualizados ao vivo!");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar.");
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.updateProfile(token, activeOrg.id, {
+        display_name: displayName,
+        description: description || null,
+        business_category: category,
+        phone: phone || null,
+        address_line: addressLine || null,
+        city: city || null,
+        state: stateCode || null,
+        public_status: publicStatus,
+      });
+      await loadSession(token);
+      showMessage("success", "Perfil comercial salvo.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar.");
+    }
+  }
+
+  async function handleInviteMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.inviteMember(token, activeOrg.id, {
+        email: inviteEmail,
+        full_name: inviteName || undefined,
+        role: inviteRole,
+      });
+      setInviteEmail("");
+      setInviteName("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Membro adicionado à equipe.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao convidar.");
+    }
+  }
+
+  async function handleChangeMemberRole(userId: string, role: MemberRole) {
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.updateMember(token, activeOrg.id, userId, { role });
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Papel atualizado.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao atualizar papel.");
+    }
+  }
+
+  async function handleAddDomain(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.addDomain(token, activeOrg.id, {
+        domain: customDomain,
+        is_primary: false,
+      });
+      setCustomDomain("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Domínio registrado. Aponte o DNS e verifique.");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao adicionar domínio.");
+    }
+  }
+
+  async function handleVerifyDomain(domainId: string) {
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.verifyDomain(token, activeOrg.id, domainId);
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Domínio verificado para Caddy On-Demand TLS!");
+    } catch (err) {
+      showMessage("danger", err instanceof Error ? err.message : "Erro ao verificar domínio.");
+    }
+  }
+
+  async function handleSaveFiscalProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.updateFiscalProfile(token, activeOrg.id, {
+        tax_regime: taxRegime,
+        cnpj_or_technical_cnpj: fiscalCnpj || null,
+        municipal_registration: municipalReg || null,
+        city_ibge_code: cityIbge || null,
+        default_nbs_code: defaultNbs || null,
+        reduction_category: reductionCat,
+        provider: fiscalProvider,
+      });
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage(
+        "success",
+        "Perfil Fiscal (Reforma 2027 / NBS / IBS-CBS) salvo com sucesso!",
+      );
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao salvar perfil fiscal.",
+      );
+    }
+  }
+
+  async function handleIssueInvoiceForBooking(bookingId: string) {
+    if (!token || !activeOrg) return;
+    try {
+      const res = await platformApi.issueFiscalInvoice(token, activeOrg.id, {
+        booking_id: bookingId,
+      });
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage(
+        "success",
+        res.idempotent_replay
+          ? `NFS-e #${res.invoice.nfse_number} já estava emitida para este agendamento.`
+          : `NFS-e Padrão Nacional #${res.invoice.nfse_number} autorizada (NBS ${res.invoice.nbs_code})!`,
+      );
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao emitir NFS-e.",
+      );
+    }
+  }
+
+  async function handleCancelInvoice(invoiceId: string) {
+    if (!token || !activeOrg) return;
+    try {
+      await platformApi.cancelFiscalInvoice(token, activeOrg.id, invoiceId);
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "NFS-e cancelada e registrada na auditoria.");
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao cancelar nota.",
+      );
+    }
+  }
+
+  // Unauthenticated View
+  if (!token || !user) {
+    return (
+      <main style={{ maxWidth: "440px", margin: "56px auto", padding: "0 20px" }}>
+        <div style={cardStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
+            <div
+              style={{
+                width: "38px",
+                height: "38px",
+                borderRadius: "10px",
+                backgroundColor: "#14131A",
+                color: "#C99746",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <IconScissors size={18} color="#C99746" />
+            </div>
+            <div>
+              <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>
+                {authMode === "login" ? "FlowSync Admin" : "Criar Conta"}
+              </h1>
+              <p style={{ margin: 0, fontSize: "13px", color: "#667085" }}>
+                Agenda multi-profissional, App PWA e Meta Muse
+              </p>
+            </div>
+          </div>
+
+          {banner ? (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 12px",
+                borderRadius: "8px",
+                marginBottom: "14px",
+                fontSize: "13px",
+                backgroundColor: banner.tone === "success" ? "#E7F6EF" : "#FDECEC",
+                color: banner.tone === "success" ? "#16865B" : "#D64545",
+              }}
+            >
+              {banner.text}
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={handleAuthSubmit}
+            style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            {authMode === "register" ? (
+              <label style={labelStyle}>
+                Nome completo
+                <input
+                  type="text"
+                  required
+                  value={authFullName}
+                  onChange={(e) => setAuthFullName(e.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+            ) : null}
+            <label style={labelStyle}>
+              E-mail
+              <input
+                type="email"
+                required
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                style={inputStyle}
+              />
+            </label>
+            <label style={labelStyle}>
+              Senha
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                style={inputStyle}
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={loading}>
+              {loading
+                ? "Entrando..."
+                : authMode === "login"
+                  ? "Entrar no Painel"
+                  : "Criar Conta"}
+            </Button>
+          </form>
+
+          <div
+            style={{
+              marginTop: "18px",
+              paddingTop: "14px",
+              borderTop: "1px solid #E4E8F0",
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: "13px",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
+              style={{
+                background: "none",
+                border: "none",
+                color: "#3157D5",
+                fontWeight: 600,
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              {authMode === "login" ? "Criar conta" : "Voltar ao login"}
+            </button>
+            <Link href="/demo" style={{ color: "#667085", textDecoration: "none" }}>
+              Abrir App PWA →
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const navItems: Array<{
+    key: AdminSection;
+    label: string;
+    Icon: typeof IconCalendar;
+  }> = [
+    { key: "calendar", label: "Agenda", Icon: IconCalendar },
+    { key: "services", label: "Serviços", Icon: IconScissors },
+    { key: "professionals", label: "Profissionais", Icon: IconUser },
+    { key: "customers", label: "Clientes", Icon: IconUsers },
+    { key: "fiscal", label: "Fiscal / NFS-e", Icon: IconFileText },
+    { key: "brand", label: "Marca & PWA", Icon: IconPalette },
+    { key: "profile", label: "Perfil & Muse", Icon: IconSparkles },
+    { key: "members", label: "Equipe & RBAC", Icon: IconShield },
+    { key: "domains", label: "Domínios", Icon: IconGlobe },
+    { key: "audit", label: "Auditoria", Icon: IconShield },
+  ];
+
+  const invoicedByBookingId: Record<string, FiscalInvoice> = {};
+  for (const inv of fiscalInvoices) {
+    if (inv.booking_id && inv.status !== "cancelled" && inv.status !== "rejected") {
+      invoicedByBookingId[inv.booking_id] = inv;
+    }
+  }
+
+  return (
+    <div className="fs-admin-shell">
+      {/* Mobile Header Bar */}
+      <div className="fs-admin-mobile-bar">
+        <strong style={{ fontSize: "15px" }}>
+          {activeOrg?.profile.display_name ?? "FlowSync Admin"}
+        </strong>
+        <button
+          type="button"
+          aria-label="Abrir menu"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          style={{
+            background: "none",
+            border: "1px solid #2E2D3D",
+            borderRadius: "8px",
+            color: "#FFFFFF",
+            padding: "6px 8px",
+            display: "inline-flex",
+            cursor: "pointer",
+          }}
+        >
+          <IconMenu size={18} color="#FFFFFF" />
+        </button>
+      </div>
+
+      {/* Dark Sleek Sidebar (Reference #2) */}
+      <aside className="fs-admin-sidebar" data-mobile-open={mobileMenuOpen}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <div style={{ padding: "4px 8px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div
+                style={{
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "10px",
+                  backgroundColor: accentColor,
+                  color: "#FFFFFF",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <IconScissors size={17} color="#FFFFFF" />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "15px", color: "#FFFFFF" }}>
+                  FlowSync
+                </div>
+                <div style={{ fontSize: "11px", color: "#9CA3AF" }}>
+                  Admin Multi-Tenant
+                </div>
+              </div>
+            </div>
+
+            {orgs.length > 0 ? (
+              <select
+                aria-label="Selecionar estabelecimento"
+                value={activeOrg?.id ?? ""}
+                onChange={(e) => setSelectedOrgId(e.target.value)}
+                style={{
+                  marginTop: "14px",
+                  width: "100%",
+                  padding: "8px 10px",
+                  borderRadius: "8px",
+                  border: "1px solid #2C2B3B",
+                  backgroundColor: "#1E1D27",
+                  color: "#FFFFFF",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                }}
+              >
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+
+          <nav style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            {navItems.map(({ key, label, Icon }) => {
+              const active = activeSection === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setActiveSection(key);
+                    setMobileMenuOpen(false);
+                  }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    border: "none",
+                    backgroundColor: active ? accentColor : "transparent",
+                    color: active ? "#FFFFFF" : "#B5B8C4",
+                    fontSize: "13px",
+                    fontWeight: active ? 700 : 500,
+                    cursor: "pointer",
+                    textAlign: "left",
+                  }}
+                >
+                  <Icon size={17} color={active ? "#FFFFFF" : "#9CA3AF"} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div
+          style={{
+            paddingTop: "16px",
+            borderTop: "1px solid #242330",
+            display: "flex",
+            flexDirection: "column",
+            gap: "8px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowOnboarding((v) => !v)}
+            style={{
+              padding: "9px 12px",
+              borderRadius: "8px",
+              border: "1px solid #2E2D3D",
+              backgroundColor: "#1E1D27",
+              color: "#E5E7EB",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            + Novo Estabelecimento
+          </button>
+
+          <Link
+            href="/demo"
+            style={{
+              padding: "9px 12px",
+              borderRadius: "8px",
+              backgroundColor: "rgba(255,255,255,0.06)",
+              color: "#FFFFFF",
+              textDecoration: "none",
+              fontSize: "12px",
+              fontWeight: 600,
+              textAlign: "center",
+            }}
+          >
+            Abrir App PWA do Cliente →
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "8px 12px",
+              background: "none",
+              border: "none",
+              color: "#9CA3AF",
+              fontSize: "13px",
+              cursor: "pointer",
+            }}
+          >
+            <IconLogOut size={16} color="#9CA3AF" />
+            Sair ({user.full_name.split(" ")[0]})
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Workspace */}
+      <main className="fs-admin-main">
+        <div style={{ padding: "24px 28px 48px", maxWidth: "1280px", width: "100%" }}>
+          {banner ? (
+            <div
+              role="status"
+              style={{
+                padding: "12px 16px",
+                borderRadius: "10px",
+                marginBottom: "18px",
+                fontSize: "13px",
+                fontWeight: 600,
+                backgroundColor: banner.tone === "success" ? "#E7F6EF" : "#FDECEC",
+                color: banner.tone === "success" ? "#16865B" : "#D64545",
+              }}
+            >
+              {banner.text}
+            </div>
+          ) : null}
+
+          {showOnboarding || orgs.length === 0 ? (
+            <section style={{ ...cardStyle, marginBottom: "22px" }}>
+              <h2 style={{ margin: "0 0 12px", fontSize: "18px", fontWeight: 700 }}>
+                Cadastrar Novo Estabelecimento
+              </h2>
+              <form
+                onSubmit={handleCreateOrg}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                  gap: "12px",
+                  alignItems: "end",
+                }}
+              >
+                <label style={labelStyle}>
+                  Nome
+                  <input
+                    type="text"
+                    required
+                    value={newOrgName}
+                    onChange={(e) => {
+                      setNewOrgName(e.target.value);
+                      setNewOrgSlug(slugify(e.target.value));
+                    }}
+                    placeholder="Ex.: Barbearia Ouro"
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  Slug
+                  <input
+                    type="text"
+                    required
+                    value={newOrgSlug}
+                    onChange={(e) => setNewOrgSlug(slugify(e.target.value))}
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  Segmento
+                  <select
+                    value={newOrgCategory}
+                    onChange={(e) => setNewOrgCategory(e.target.value)}
+                    style={inputStyle}
+                  >
+                    <option value="HairSalon">Barbearia / Salão (HairSalon)</option>
+                    <option value="PetStore">Pet Shop / Banho & Tosa (PetStore)</option>
+                    <option value="NailSalon">Manicure / Nail Design (NailSalon)</option>
+                    <option value="BeautySalon">Estética / Beleza (BeautySalon)</option>
+                    <option value="MedicalClinic">Psicólogo / Nutricionista / Clínica (MedicalClinic)</option>
+                    <option value="Dentist">Dentista / Odontologia (Dentist)</option>
+                    <option value="LegalService">Advogado / Escritório (LegalService)</option>
+                    <option value="ProfessionalService">Profissional Liberal / Consultor / Personal (ProfessionalService)</option>
+                    <option value="AutoRepair">Oficina / Automotivo (AutoRepair)</option>
+                    <option value="Restaurant">Restaurante / Alimentação (Restaurant)</option>
+                  </select>
+                </label>
+                <Button type="submit" variant="primary">
+                  Criar
+                </Button>
+              </form>
+            </section>
+          ) : null}
+
+          {!activeOrg ? (
+            <EmptyState
+              title="Crie seu primeiro estabelecimento"
+              description="Cadastre acima para liberar a Agenda Visual, App PWA white-label e descoberta para o Meta Muse."
+            />
+          ) : (
+            <>
+              {/* CALENDAR SECTION */}
+              {activeSection === "calendar" ? (
+                <CalendarBoard
+                  date={calendarDate}
+                  onChangeDate={setCalendarDate}
+                  professionals={professionals}
+                  services={services}
+                  bookings={bookings}
+                  invoicedByBookingId={invoicedByBookingId}
+                  accentColor={accentColor}
+                  onCreateBooking={handleCreateBooking}
+                  onCancelBooking={handleCancelBooking}
+                  onIssueInvoice={
+                    fiscalProfile ? handleIssueInvoiceForBooking : undefined
+                  }
+                />
+              ) : null}
+
+              {/* SERVICES SECTION */}
+              {activeSection === "services" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Serviços & Preços
+                  </h2>
+                  <form
+                    onSubmit={handleCreateService}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                      gap: "12px",
+                      alignItems: "end",
+                      marginBottom: "22px",
+                      paddingBottom: "18px",
+                      borderBottom: "1px solid #E4E8F0",
+                    }}
+                  >
+                    <label style={labelStyle}>
+                      Nome do Serviço
+                      <input
+                        type="text"
+                        required
+                        value={svcName}
+                        onChange={(e) => setSvcName(e.target.value)}
+                        placeholder="Ex.: Corte Social"
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Categoria
+                      <input
+                        type="text"
+                        value={svcCategory}
+                        onChange={(e) => setSvcCategory(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Duração (min)
+                      <input
+                        type="number"
+                        min={10}
+                        max={240}
+                        value={svcDuration}
+                        onChange={(e) => setSvcDuration(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Preço (R$)
+                      <input
+                        type="text"
+                        value={svcPriceReais}
+                        onChange={(e) => setSvcPriceReais(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        checked={svcDeposit}
+                        onChange={(e) => setSvcDeposit(e.target.checked)}
+                      />
+                      Exigir sinal (30%)
+                    </label>
+                    <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                      Adicionar Serviço
+                    </Button>
+                  </form>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "12px" }}>
+                    {services.map((s) => (
+                      <div
+                        key={s.id}
+                        style={{
+                          border: "1px solid #E4E8F0",
+                          borderRadius: "12px",
+                          padding: "16px",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: "15px" }}>{s.name}</div>
+                          <div style={{ fontSize: "12px", color: "#667085", marginTop: "3px" }}>
+                            {s.category} • {s.duration_minutes} min
+                            {s.requires_deposit ? " • Sinal ativo" : ""}
+                          </div>
+                        </div>
+                        <strong style={{ fontSize: "16px", fontVariantNumeric: "tabular-nums" }}>
+                          {formatBrl(s.price_cents)}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {/* PROFESSIONALS SECTION */}
+              {activeSection === "professionals" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Profissionais & Colunas da Agenda
+                  </h2>
+                  <form
+                    onSubmit={handleCreateProfessional}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: "12px",
+                      alignItems: "end",
+                      marginBottom: "22px",
+                      paddingBottom: "18px",
+                      borderBottom: "1px solid #E4E8F0",
+                    }}
+                  >
+                    <label style={labelStyle}>
+                      Nome
+                      <input
+                        type="text"
+                        required
+                        value={proName}
+                        onChange={(e) => setProName(e.target.value)}
+                        placeholder="Ex.: Marcos Silva"
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Especialidade
+                      <input
+                        type="text"
+                        required
+                        value={proSpecialty}
+                        onChange={(e) => setProSpecialty(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Cor do Avatar
+                      <input
+                        type="color"
+                        value={proColor}
+                        onChange={(e) => setProColor(e.target.value)}
+                        style={{ width: "60px", height: "40px", border: "none" }}
+                      />
+                    </label>
+                    <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                      Adicionar Profissional
+                    </Button>
+                  </form>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+                    {professionals.map((p) => (
+                      <div
+                        key={p.id}
+                        style={{
+                          border: "1px solid #E4E8F0",
+                          borderRadius: "12px",
+                          padding: "16px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "40px",
+                            height: "40px",
+                            borderRadius: "999px",
+                            backgroundColor: p.avatar_color,
+                            color: "#FFFFFF",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {p.name.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700 }}>{p.name}</div>
+                          <div style={{ fontSize: "12px", color: "#667085" }}>
+                            {p.specialty} • {p.work_start_hour}h–{p.work_end_hour}h
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {/* CUSTOMERS SECTION */}
+              {activeSection === "customers" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Clientes ({customers.length})
+                  </h2>
+                  <form
+                    onSubmit={handleCreateCustomer}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                      gap: "12px",
+                      alignItems: "end",
+                      marginBottom: "20px",
+                    }}
+                  >
+                    <label style={labelStyle}>
+                      Nome
+                      <input
+                        type="text"
+                        required
+                        value={custName}
+                        onChange={(e) => setCustName(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      WhatsApp
+                      <input
+                        type="tel"
+                        required
+                        value={custPhone}
+                        onChange={(e) => setCustPhone(e.target.value)}
+                        style={inputStyle}
+                      />
+                    </label>
+                    <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                      Cadastrar Cliente
+                    </Button>
+                  </form>
+
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
+                    <thead>
+                      <tr style={{ textAlign: "left", borderBottom: "1px solid #E4E8F0" }}>
+                        <th style={{ padding: "10px 8px" }}>Cliente</th>
+                        <th style={{ padding: "10px 8px" }}>WhatsApp</th>
+                        <th style={{ padding: "10px 8px" }}>Agendamentos</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {customers.map((c) => (
+                        <tr key={c.id} style={{ borderBottom: "1px solid #EEF2F6" }}>
+                          <td style={{ padding: "12px 8px", fontWeight: 600 }}>{c.full_name}</td>
+                          <td style={{ padding: "12px 8px", color: "#667085" }}>{c.phone}</td>
+                          <td style={{ padding: "12px 8px", fontVariantNumeric: "tabular-nums" }}>
+                            {c.total_bookings}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ) : null}
+
+              {/* FISCAL / NFS-e SECTION (Reforma Tributária 2027) */}
+              {activeSection === "fiscal" ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <section style={cardStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "10px",
+                        marginBottom: "14px",
+                      }}
+                    >
+                      <div>
+                        <h2 style={{ margin: "0 0 4px", fontSize: "20px", fontWeight: 700 }}>
+                          Configuração Fiscal — NFS-e Padrão Nacional (Reforma 2027)
+                        </h2>
+                        <p style={{ margin: 0, fontSize: "13px", color: "#667085" }}>
+                          Suporte a MEI, Simples Nacional, Simples Híbrido, CNPJ Técnico (PF), código NBS e reduções setoriais de IBS/CBS (LC 214/2025).
+                        </p>
+                      </div>
+                      <StatusBadge tone="primary">
+                        Provedor: {fiscalProvider}
+                      </StatusBadge>
+                    </div>
+
+                    <form
+                      onSubmit={handleSaveFiscalProfile}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: "14px",
+                      }}
+                    >
+                      <label style={labelStyle}>
+                        Regime Tributário
+                        <select
+                          value={taxRegime}
+                          onChange={(e) => setTaxRegime(e.target.value as TaxRegime)}
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="mei">MEI (Emissor Nacional)</option>
+                          <option value="simples_nacional">Simples Nacional (DAS)</option>
+                          <option value="simples_hibrido">Simples Híbrido (IBS/CBS fora do DAS)</option>
+                          <option value="lucro_presumido">Lucro Presumido / Real</option>
+                          <option value="pf_cnpj_tecnico">Profissional Liberal PF (CNPJ Técnico)</option>
+                        </select>
+                      </label>
+
+                      <label style={labelStyle}>
+                        CNPJ ou CNPJ Técnico
+                        <input
+                          type="text"
+                          value={fiscalCnpj}
+                          onChange={(e) => setFiscalCnpj(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="00.000.000/0001-00"
+                          style={inputStyle}
+                        />
+                      </label>
+
+                      <label style={labelStyle}>
+                        Inscrição Municipal
+                        <input
+                          type="text"
+                          value={municipalReg}
+                          onChange={(e) => setMunicipalReg(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="448210-9"
+                          style={inputStyle}
+                        />
+                      </label>
+
+                      <label style={labelStyle}>
+                        Código IBGE do Município
+                        <input
+                          type="text"
+                          value={cityIbge}
+                          onChange={(e) => setCityIbge(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="2304400"
+                          style={inputStyle}
+                        />
+                      </label>
+
+                      <label style={labelStyle}>
+                        Código NBS Padrão (Obrigatório 2027)
+                        <input
+                          type="text"
+                          value={defaultNbs}
+                          onChange={(e) => setDefaultNbs(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="1.2201.11.00"
+                          style={inputStyle}
+                        />
+                      </label>
+
+                      <label style={labelStyle}>
+                        Redução Setorial IBS/CBS (LC 214/2025)
+                        <select
+                          value={reductionCat}
+                          onChange={(e) =>
+                            setReductionCat(e.target.value as FiscalReductionCategory)
+                          }
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="none">Sem redução setorial (Padrão)</option>
+                          <option value="health_60">
+                            Saúde — Redução 60% (Psicólogo, Dentista, Nutri, Clínica)
+                          </option>
+                          <option value="regulated_profession_30">
+                            Profissão Regulamentada — Redução 30% (Advogado, Arq., Cont.)
+                          </option>
+                        </select>
+                      </label>
+
+                      <label style={labelStyle}>
+                        Provedor de Emissão (API)
+                        <select
+                          value={fiscalProvider}
+                          onChange={(e) =>
+                            setFiscalProvider(e.target.value as FiscalProviderName)
+                          }
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="sandbox_nacional">Sandbox NFS-e Nacional (Homologação)</option>
+                          <option value="nuvem_fiscal">Nuvem Fiscal (API Produção)</option>
+                          <option value="focus_nfe">Focus NFe (API Produção)</option>
+                          <option value="adn_nacional">ADN Emissor Nacional (Certificado A1)</option>
+                        </select>
+                      </label>
+
+                      {isOrgAdmin ? (
+                        <div style={{ display: "flex", alignItems: "flex-end" }}>
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            style={{ backgroundColor: accentColor }}
+                          >
+                            Salvar Perfil Fiscal
+                          </Button>
+                        </div>
+                      ) : null}
+                    </form>
+                  </section>
+
+                  <section style={cardStyle}>
+                    <h3 style={{ margin: "0 0 12px", fontSize: "18px", fontWeight: 700 }}>
+                      Notas Fiscais Emitidas ({fiscalInvoices.length})
+                    </h3>
+                    {fiscalInvoices.length === 0 ? (
+                      <EmptyState
+                        title="Nenhuma NFS-e emitida ainda"
+                        description='Vá até a aba Agenda e clique em "Emitir NFS-e" em qualquer agendamento para gerar sua primeira nota no Padrão Nacional.'
+                      />
+                    ) : (
+                      <div style={{ overflowX: "auto" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                          <thead>
+                            <tr style={{ textAlign: "left", borderBottom: "1px solid #E4E8F0" }}>
+                              <th style={{ padding: "10px 8px" }}>NFS-e</th>
+                              <th style={{ padding: "10px 8px" }}>Cliente / Serviço</th>
+                              <th style={{ padding: "10px 8px" }}>NBS</th>
+                              <th style={{ padding: "10px 8px" }}>Valor</th>
+                              <th style={{ padding: "10px 8px" }}>IBS / CBS (2027)</th>
+                              <th style={{ padding: "10px 8px" }}>Status</th>
+                              <th style={{ padding: "10px 8px" }}>Ação</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {fiscalInvoices.map((inv) => (
+                              <tr key={inv.id} style={{ borderBottom: "1px solid #EEF2F6" }}>
+                                <td style={{ padding: "10px 8px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                                  #{inv.nfse_number}
+                                </td>
+                                <td style={{ padding: "10px 8px" }}>
+                                  <div style={{ fontWeight: 600 }}>{inv.customer_name}</div>
+                                  <div style={{ fontSize: "12px", color: "#667085" }}>
+                                    {inv.service_description}
+                                  </div>
+                                </td>
+                                <td style={{ padding: "10px 8px", fontVariantNumeric: "tabular-nums" }}>
+                                  <code>{inv.nbs_code}</code>
+                                </td>
+                                <td style={{ padding: "10px 8px", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                                  {formatBrl(inv.amount_cents)}
+                                </td>
+                                <td style={{ padding: "10px 8px", fontSize: "12px", color: "#475467" }}>
+                                  <div>
+                                    CBS {inv.ibs_cbs_summary.cbs_rate_percent}% ({formatBrl(inv.ibs_cbs_summary.estimated_cbs_cents)}) • IBS {inv.ibs_cbs_summary.ibs_rate_percent}% ({formatBrl(inv.ibs_cbs_summary.estimated_ibs_cents)})
+                                  </div>
+                                  <div style={{ color: "#667085" }}>
+                                    {inv.ibs_cbs_summary.note}
+                                  </div>
+                                </td>
+                                <td style={{ padding: "10px 8px" }}>
+                                  <StatusBadge
+                                    tone={inv.status === "authorized" ? "success" : "danger"}
+                                  >
+                                    {inv.status === "authorized" ? "Autorizada" : "Cancelada"}
+                                  </StatusBadge>
+                                </td>
+                                <td style={{ padding: "10px 8px" }}>
+                                  {isOrgAdmin && inv.status === "authorized" ? (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      style={{ padding: "6px 10px", fontSize: "12px" }}
+                                      onClick={() => void handleCancelInvoice(inv.id)}
+                                    >
+                                      Cancelar
+                                    </Button>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </div>
+              ) : null}
+
+              {/* BRAND & PWA SECTION */}
+              {activeSection === "brand" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Tema White-Label & Aplicativo PWA
+                  </h2>
+                  <form
+                    onSubmit={handleSaveBrand}
+                    style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px" }}
+                  >
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      <label style={labelStyle}>
+                        Estilo Visual do App do Cliente
+                        <select
+                          value={themePreset}
+                          onChange={(e) =>
+                            setThemePreset(e.target.value as StorefrontThemePreset)
+                          }
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="dark_luxury">Dark Luxo (Barbearia — Ouro/Obsidiana)</option>
+                          <option value="classic_light">Classic Light (Salão — Marfim/Bronze)</option>
+                          <option value="modern_blue">Modern Clean (FlowSync Padrão)</option>
+                        </select>
+                      </label>
+
+                      <label style={labelStyle}>
+                        Cor de Destaque (Brand Primary)
+                        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                          <input
+                            type="color"
+                            value={brandPrimary}
+                            onChange={(e) => setBrandPrimary(e.target.value)}
+                            disabled={!isOrgAdmin}
+                            style={{ width: "48px", height: "40px", border: "none" }}
+                          />
+                          <input
+                            type="text"
+                            value={brandPrimary}
+                            onChange={(e) => setBrandPrimary(e.target.value)}
+                            disabled={!isOrgAdmin}
+                            style={inputStyle}
+                          />
+                        </div>
+                      </label>
+
+                      <label style={labelStyle}>
+                        Cor Secundária
+                        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                          <input
+                            type="color"
+                            value={brandSecondary}
+                            onChange={(e) => setBrandSecondary(e.target.value)}
+                            disabled={!isOrgAdmin}
+                            style={{ width: "48px", height: "40px", border: "none" }}
+                          />
+                          <input
+                            type="text"
+                            value={brandSecondary}
+                            onChange={(e) => setBrandSecondary(e.target.value)}
+                            disabled={!isOrgAdmin}
+                            style={inputStyle}
+                          />
+                        </div>
+                      </label>
+
+                      <label style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "14px", fontWeight: 600 }}>
+                        <input
+                          type="checkbox"
+                          checked={pwaEnabled}
+                          onChange={(e) => setPwaEnabled(e.target.checked)}
+                          disabled={!isOrgAdmin}
+                        />
+                        Habilitar aplicativo instalável (PWA White-Label)
+                      </label>
+
+                      {isOrgAdmin ? (
+                        <div>
+                          <Button type="submit" variant="primary" style={{ backgroundColor: brandPrimary }}>
+                            Salvar Identidade & PWA
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div
+                      style={{
+                        borderRadius: "16px",
+                        padding: "22px",
+                        backgroundColor:
+                          themePreset === "dark_luxury" ? "#0E0E11" : "#FAF8F4",
+                        color: themePreset === "dark_luxury" ? "#F5F2EB" : "#1A1918",
+                        border: "1px solid #E4E8F0",
+                      }}
+                    >
+                      <div style={{ fontSize: "12px", opacity: 0.7, marginBottom: "8px" }}>
+                        PRÉ-VISUALIZAÇÃO DO APP PWA
+                      </div>
+                      <h3 style={{ margin: "0 0 8px", fontSize: "20px" }}>
+                        {displayName || activeOrg.name}
+                      </h3>
+                      <p style={{ margin: "0 0 18px", fontSize: "13px", opacity: 0.75 }}>
+                        {pwaEnabled
+                          ? "PWA instalável ativo com cores da sua marca."
+                          : "Apenas página web pública (PWA desativado)."}
+                      </p>
+                      <span
+                        style={{
+                          display: "inline-block",
+                          padding: "10px 18px",
+                          borderRadius: "10px",
+                          backgroundColor: brandPrimary,
+                          color: themePreset === "dark_luxury" ? "#12100C" : "#FFFFFF",
+                          fontWeight: 700,
+                          fontSize: "13px",
+                        }}
+                      >
+                        Agendar Horário
+                      </span>
+                    </div>
+                  </form>
+                </section>
+              ) : null}
+
+              {/* PROFILE & MUSE SECTION */}
+              {activeSection === "profile" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Perfil Público & Descoberta Meta Muse
+                  </h2>
+                  <form
+                    onSubmit={handleSaveProfile}
+                    style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}
+                  >
+                    <label style={labelStyle}>
+                      Nome de Exibição
+                      <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={labelStyle}>
+                      Categoria Schema.org
+                      <input type="text" value={category} onChange={(e) => setCategory(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={labelStyle}>
+                      Telefone / WhatsApp
+                      <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={labelStyle}>
+                      Endereço
+                      <input type="text" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={labelStyle}>
+                      Cidade
+                      <input type="text" value={city} onChange={(e) => setCity(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={labelStyle}>
+                      UF
+                      <input type="text" value={stateCode} onChange={(e) => setStateCode(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                    </label>
+                    <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+                      Descrição Pública
+                      <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!isOrgAdmin} style={{ ...inputStyle, fontFamily: "inherit" }} />
+                    </label>
+                    <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: 600 }}>
+                      <input type="checkbox" checked={publicStatus} onChange={(e) => setPublicStatus(e.target.checked)} disabled={!isOrgAdmin} />
+                      Página pública visível para Meta Muse e buscadores
+                    </label>
+                    {isOrgAdmin ? (
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                          Salvar Perfil
+                        </Button>
+                      </div>
+                    ) : null}
+                  </form>
+                </section>
+              ) : null}
+
+              {/* MEMBERS & RBAC */}
+              {activeSection === "members" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                    Equipe & RBAC
+                  </h2>
+                  {isOrgAdmin ? (
+                    <form
+                      onSubmit={handleInviteMember}
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginBottom: "20px", alignItems: "end" }}
+                    >
+                      <label style={labelStyle}>
+                        E-mail
+                        <input type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Nome
+                        <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Papel
+                        <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as MemberRole)} style={inputStyle}>
+                          <option value="member">member</option>
+                          <option value="manager">manager</option>
+                          <option value="admin">admin</option>
+                          {activeOrg.role === "owner" ? <option value="owner">owner</option> : null}
+                        </select>
+                      </label>
+                      <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                        Adicionar
+                      </Button>
+                    </form>
+                  ) : null}
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "14px" }}>
+                    <thead>
+                      <tr style={{ textAlign: "left", borderBottom: "1px solid #E4E8F0" }}>
+                        <th style={{ padding: "10px 8px" }}>Nome</th>
+                        <th style={{ padding: "10px 8px" }}>E-mail</th>
+                        <th style={{ padding: "10px 8px" }}>Papel</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {members.map((m) => (
+                        <tr key={m.user_id} style={{ borderBottom: "1px solid #EEF2F6" }}>
+                          <td style={{ padding: "10px 8px", fontWeight: 600 }}>{m.full_name}</td>
+                          <td style={{ padding: "10px 8px", color: "#667085" }}>{m.email}</td>
+                          <td style={{ padding: "10px 8px" }}>
+                            {isOrgAdmin ? (
+                              <select
+                                value={m.role}
+                                onChange={(e) => void handleChangeMemberRole(m.user_id, e.target.value as MemberRole)}
+                                style={{ ...inputStyle, width: "auto", padding: "6px 10px" }}
+                              >
+                                <option value="member">member</option>
+                                <option value="manager">manager</option>
+                                <option value="admin">admin</option>
+                                <option value="owner">owner</option>
+                              </select>
+                            ) : (
+                              <StatusBadge tone="neutral">{m.role}</StatusBadge>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              ) : null}
+
+              {/* DOMAINS */}
+              {activeSection === "domains" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700 }}>
+                    Domínios Próprios & Caddy On-Demand TLS
+                  </h2>
+                  {isOrgAdmin ? (
+                    <form onSubmit={handleAddDomain} style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "18px" }}>
+                      <input
+                        type="text"
+                        required
+                        value={customDomain}
+                        onChange={(e) => setCustomDomain(e.target.value)}
+                        placeholder="www.suabarbearia.com.br"
+                        style={{ ...inputStyle, maxWidth: "320px" }}
+                      />
+                      <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                        Adicionar Domínio
+                      </Button>
+                    </form>
+                  ) : null}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {domains.map((d) => (
+                      <div
+                        key={d.id}
+                        style={{
+                          border: "1px solid #E4E8F0",
+                          borderRadius: "10px",
+                          padding: "14px 16px",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "10px",
+                        }}
+                      >
+                        <div>
+                          <strong>{d.domain}</strong>{" "}
+                          <StatusBadge tone={d.verification_status === "verified" ? "success" : "warning"}>
+                            {d.verification_status}
+                          </StatusBadge>
+                          {d.verification_status !== "verified" ? (
+                            <div style={{ fontSize: "12px", color: "#667085", marginTop: "4px" }}>
+                              TXT <code>_flowsync.{d.domain}</code> = <code>{d.verification_token}</code>
+                            </div>
+                          ) : null}
+                        </div>
+                        {isOrgAdmin && d.verification_status !== "verified" ? (
+                          <Button type="button" variant="secondary" onClick={() => void handleVerifyDomain(d.id)}>
+                            Verificar
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {/* AUDIT LOGS */}
+              {activeSection === "audit" ? (
+                <section style={cardStyle}>
+                  <h2 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700 }}>
+                    Trilha de Auditoria
+                  </h2>
+                  {!isOrgAdmin ? (
+                    <EmptyState
+                      title="Restrito a administradores"
+                      description="Apenas owner ou admin podem consultar os logs de auditoria."
+                    />
+                  ) : (
+                    <div style={{ overflowX: "auto" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                        <thead>
+                          <tr style={{ textAlign: "left", borderBottom: "1px solid #E4E8F0" }}>
+                            <th style={{ padding: "10px 8px" }}>Data</th>
+                            <th style={{ padding: "10px 8px" }}>Ação</th>
+                            <th style={{ padding: "10px 8px" }}>Ator</th>
+                            <th style={{ padding: "10px 8px" }}>Detalhes</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {auditLogs.map((log) => (
+                            <tr key={log.id} style={{ borderBottom: "1px solid #EEF2F6" }}>
+                              <td style={{ padding: "10px 8px", whiteSpace: "nowrap" }}>
+                                {new Date(log.created_at).toLocaleString("pt-BR")}
+                              </td>
+                              <td style={{ padding: "10px 8px" }}>
+                                <StatusBadge tone="primary">{log.action}</StatusBadge>
+                              </td>
+                              <td style={{ padding: "10px 8px" }}>{log.actor_type}</td>
+                              <td style={{ padding: "10px 8px", color: "#667085" }}>
+                                <code>{JSON.stringify(log.metadata)}</code>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              ) : null}
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

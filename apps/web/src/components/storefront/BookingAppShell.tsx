@@ -1,0 +1,1590 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import type {
+  BookingRecord,
+  PaymentHandoff,
+  PaymentMethodPreference,
+  Professional,
+  ServiceItem,
+  StorefrontThemePreset,
+  TimeSlot,
+} from "@flowsync/shared-types";
+import {
+  IconBriefcase,
+  IconCalendar,
+  IconCheck,
+  IconClock,
+  IconCreditCard,
+  IconHome,
+  IconMapPin,
+  IconPaw,
+  IconScissors,
+  IconShield,
+  IconSparkles,
+  IconUser,
+  IconVideo,
+} from "@/components/icons";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
+import { ApiClientError, platformApi } from "@/lib/api-client";
+
+export type ServiceAttendanceMode = "presencial" | "online" | "domicilio";
+
+interface BookingAppShellProps {
+  slug: string;
+  displayName: string;
+  shortName: string;
+  description: string;
+  address: string;
+  openingHours: string[];
+  brandPrimary: string;
+  themePreset: StorefrontThemePreset;
+  businessCategory?: string;
+  professionalCredential?: string;
+  serviceModes?: ServiceAttendanceMode[];
+  pwaEnabled: boolean;
+  initialServices: ServiceItem[];
+  initialProfessionals: Professional[];
+}
+
+type AppTab = "home" | "services" | "book" | "my_bookings";
+
+interface SavedBookingReceipt {
+  booking: BookingRecord;
+  payment_handoff?: PaymentHandoff;
+}
+
+const MY_BOOKINGS_STORAGE_KEY = "flowsync_customer_bookings_v1";
+
+function formatBrl(cents: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(cents / 100);
+}
+
+function getNextDays(count = 7): Array<{ iso: string; weekday: string; day: string; month: string }> {
+  const days: Array<{ iso: string; weekday: string; day: string; month: string }> = [];
+  const base = new Date();
+  for (let i = 0; i < count; i += 1) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const dayNum = String(d.getDate()).padStart(2, "0");
+    days.push({
+      iso: `${y}-${m}-${dayNum}`,
+      weekday: d
+        .toLocaleDateString("pt-BR", { weekday: "short" })
+        .replace(".", "")
+        .slice(0, 3),
+      day: dayNum,
+      month: d
+        .toLocaleDateString("pt-BR", { month: "short" })
+        .replace(".", ""),
+    });
+  }
+  return days;
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase() || "FS";
+}
+
+function getThemePalette(preset: StorefrontThemePreset, brandPrimary: string) {
+  if (preset === "classic_light") {
+    return {
+      canvas: "#FAF8F4",
+      surface: "#FFFFFF",
+      surfaceAlt: "#F2EFE8",
+      border: "#E6DFD1",
+      ink: "#1A1918",
+      inkMuted: "#6B655B",
+      accent: brandPrimary || "#9E7735",
+      accentText: "#FFFFFF",
+      navBg: "#FFFFFF",
+    };
+  }
+  if (preset === "modern_blue") {
+    return {
+      canvas: "#F7F9FC",
+      surface: "#FFFFFF",
+      surfaceAlt: "#EEF2F8",
+      border: "#E4E8F0",
+      ink: "#172033",
+      inkMuted: "#667085",
+      accent: brandPrimary || "#3157D5",
+      accentText: "#FFFFFF",
+      navBg: "#FFFFFF",
+    };
+  }
+  return {
+    canvas: "#0E0E11",
+    surface: "#17171C",
+    surfaceAlt: "#202028",
+    border: "#2B2B35",
+    ink: "#F5F2EB",
+    inkMuted: "#A8A295",
+    accent: brandPrimary || "#C99746",
+    accentText: "#12100C",
+    navBg: "#131318",
+  };
+}
+
+export function BookingAppShell(props: BookingAppShellProps) {
+  const isPetStore = props.businessCategory === "PetStore";
+  const isLiberalPro =
+    props.businessCategory === "LegalService" ||
+    props.businessCategory === "MedicalClinic" ||
+    props.businessCategory === "Dentist" ||
+    props.businessCategory === "ProfessionalService";
+
+  const BrandIcon = isPetStore
+    ? IconPaw
+    : props.businessCategory === "LegalService" ||
+        props.businessCategory === "ProfessionalService"
+      ? IconBriefcase
+      : props.businessCategory === "MedicalClinic" ||
+          props.businessCategory === "Dentist"
+        ? IconShield
+        : IconScissors;
+
+  const availableModes = props.serviceModes ?? [];
+  const palette = getThemePalette(props.themePreset, props.brandPrimary);
+  const upcomingDays = useMemo(() => getNextDays(7), []);
+
+  const [activeTab, setActiveTab] = useState<AppTab>("home");
+  const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(
+    props.initialServices[0]?.id ?? "",
+  );
+  const [selectedProId, setSelectedProId] = useState<string>(
+    props.initialProfessionals[0]?.id ?? "",
+  );
+  const [selectedDate, setSelectedDate] = useState<string>(
+    upcomingDays[0]?.iso ?? "",
+  );
+  const [slots, setSlots] = useState<TimeSlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [selectedTime, setSelectedTime] = useState<string>("");
+
+  // Customer checkout form
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [petName, setPetName] = useState("");
+  const [petDetails, setPetDetails] = useState("Porte Pequeno");
+  const [attendanceMode, setAttendanceMode] = useState<ServiceAttendanceMode>(
+    availableModes[0] ?? "presencial",
+  );
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethodPreference>("pay_on_site");
+  const [submitting, setSubmitting] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [latestReceipt, setLatestReceipt] =
+    useState<SavedBookingReceipt | null>(null);
+  const [savedBookings, setSavedBookings] = useState<SavedBookingReceipt[]>([]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(["Todos"]);
+    for (const s of props.initialServices) {
+      set.add(s.category);
+    }
+    return Array.from(set);
+  }, [props.initialServices]);
+
+  const filteredServices = useMemo(
+    () =>
+      selectedCategory === "Todos"
+        ? props.initialServices
+        : props.initialServices.filter((s) => s.category === selectedCategory),
+    [props.initialServices, selectedCategory],
+  );
+
+  const selectedService = props.initialServices.find(
+    (s) => s.id === selectedServiceId,
+  );
+  const selectedPro = props.initialProfessionals.find(
+    (p) => p.id === selectedProId,
+  );
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(MY_BOOKINGS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedBookingReceipt[];
+        if (Array.isArray(parsed)) setSavedBookings(parsed);
+      }
+    } catch {
+      // Ignore invalid local storage
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedServiceId || !selectedDate) return;
+    let cancelled = false;
+    setLoadingSlots(true);
+    setSelectedTime("");
+    setBookingError(null);
+
+    platformApi
+      .getPublicAvailability(props.slug, {
+        date: selectedDate,
+        serviceId: selectedServiceId,
+        professionalId: selectedProId || undefined,
+      })
+      .then((res) => {
+        if (!cancelled) setSlots(res.slots);
+      })
+      .catch(() => {
+        // Offline / API stopped fallback so preview stays testable
+        if (!cancelled) {
+          const fallbackTimes = [
+            "09:00",
+            "10:00",
+            "11:00",
+            "14:00",
+            "15:00",
+            "16:30",
+            "17:30",
+          ];
+          setSlots(
+            fallbackTimes.map((t) => ({
+              time: t,
+              starts_at: `${selectedDate}T${t}:00.000Z`,
+              ends_at: `${selectedDate}T${t}:00.000Z`,
+              professional_id:
+                selectedProId || props.initialProfessionals[0]?.id || "",
+              professional_name:
+                selectedPro?.name ||
+                props.initialProfessionals[0]?.name ||
+                "Especialista",
+              available: true,
+            })),
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    props.slug,
+    props.initialProfessionals,
+    selectedDate,
+    selectedProId,
+    selectedPro?.name,
+    selectedServiceId,
+  ]);
+
+  const uniqueTimeSlots = useMemo(() => {
+    const map = new Map<string, TimeSlot>();
+    for (const slot of slots) {
+      const existing = map.get(slot.time);
+      if (!existing || (!existing.available && slot.available)) {
+        map.set(slot.time, slot);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.time.localeCompare(b.time));
+  }, [slots]);
+
+  async function handleConfirmBooking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedServiceId || !selectedDate || !selectedTime) {
+      setBookingError("Escolha um serviço, data e horário disponível.");
+      return;
+    }
+
+    setSubmitting(true);
+    setBookingError(null);
+    try {
+      const noteParts: string[] = [];
+      if (isPetStore && petName.trim()) {
+        noteParts.push(`Pet: ${petName.trim()} • ${petDetails}`);
+      }
+      if (availableModes.length > 0) {
+        const modeLabel =
+          attendanceMode === "online"
+            ? "Atendimento Online (Vídeo)"
+            : attendanceMode === "domicilio"
+              ? "Atendimento em Domicílio"
+              : "Atendimento Presencial";
+        noteParts.push(modeLabel);
+      }
+
+      const result = await platformApi.createPublicBooking(props.slug, {
+        service_id: selectedServiceId,
+        professional_id: selectedProId || undefined,
+        date: selectedDate,
+        start_time: selectedTime,
+        customer_name:
+          isPetStore && petName.trim()
+            ? `${customerName.trim()} (Pet: ${petName.trim()})`
+            : customerName,
+        customer_phone: customerPhone,
+        payment_method: paymentMethod,
+        notes: noteParts.length > 0 ? noteParts.join(" | ") : undefined,
+      });
+
+      const receipt: SavedBookingReceipt = {
+        booking: result.booking,
+        payment_handoff: result.payment_handoff,
+      };
+      setLatestReceipt(receipt);
+      setSavedBookings((prev) => {
+        const next = [receipt, ...prev].slice(0, 15);
+        try {
+          localStorage.setItem(MY_BOOKINGS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore quota errors
+        }
+        return next;
+      });
+      setCustomerName("");
+      setCustomerPhone("");
+      setPetName("");
+      setSelectedTime("");
+      setActiveTab("my_bookings");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setBookingError(err.message);
+      } else {
+        setBookingError(
+          "Não foi possível conectar à API. Verifique se o backend está ativo.",
+        );
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        backgroundColor: palette.canvas,
+        color: palette.ink,
+        paddingBottom: "88px",
+      }}
+    >
+      {/* Top App Header */}
+      <header
+        style={{
+          borderBottom: `1px solid ${palette.border}`,
+          backgroundColor: palette.navBg,
+          position: "sticky",
+          top: 0,
+          zIndex: 20,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "960px",
+            margin: "0 auto",
+            padding: "14px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div
+              style={{
+                width: "40px",
+                height: "40px",
+                borderRadius: "12px",
+                backgroundColor: palette.accent,
+                color: palette.accentText,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 700,
+                fontSize: "15px",
+                flexShrink: 0,
+              }}
+            >
+              <BrandIcon size={20} color={palette.accentText} />
+            </div>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <h1
+                  style={{
+                    margin: 0,
+                    fontSize: "17px",
+                    fontWeight: 700,
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  {props.displayName}
+                </h1>
+                {props.professionalCredential ? (
+                  <span
+                    style={{
+                      padding: "2px 8px",
+                      borderRadius: "999px",
+                      border: `1px solid ${palette.border}`,
+                      backgroundColor: palette.surfaceAlt,
+                      color: palette.inkMuted,
+                      fontSize: "11px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {props.professionalCredential}
+                  </span>
+                ) : null}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  fontSize: "12px",
+                  color: palette.inkMuted,
+                  marginTop: "2px",
+                }}
+              >
+                <IconMapPin size={13} color={palette.inkMuted} />
+                <span>{props.address}</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <PwaInstallPrompt
+              appName={props.shortName}
+              enabled={props.pwaEnabled}
+            />
+            <Link
+              href="/admin"
+              style={{
+                padding: "8px 12px",
+                borderRadius: "8px",
+                border: `1px solid ${palette.border}`,
+                color: palette.ink,
+                textDecoration: "none",
+                fontSize: "13px",
+                fontWeight: 600,
+              }}
+            >
+              Admin
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main
+        style={{
+          maxWidth: "960px",
+          margin: "0 auto",
+          padding: "24px 20px 32px",
+        }}
+      >
+        {/* HOME / HERO + FEATURED */}
+        {activeTab === "home" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
+            <section
+              style={{
+                backgroundColor: palette.surface,
+                border: `1px solid ${palette.border}`,
+                borderRadius: "16px",
+                padding: "28px 24px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "16px",
+              }}
+            >
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: "clamp(24px, 4vw, 34px)",
+                  fontWeight: 700,
+                  letterSpacing: "-0.025em",
+                  lineHeight: 1.15,
+                  maxWidth: "22ch",
+                }}
+              >
+                {isPetStore
+                  ? "Reserve o banho e tosa do seu pet em menos de 1 minuto."
+                  : isLiberalPro
+                    ? "Agende sua consulta presencial ou online em menos de 1 minuto."
+                    : "Reserve seu próximo horário em menos de 1 minuto."}
+              </h2>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: "15px",
+                  color: palette.inkMuted,
+                  lineHeight: 1.6,
+                  maxWidth: "56ch",
+                }}
+              >
+                {props.description} Atendimento: {props.openingHours.join(" • ")}.
+              </p>
+
+              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", paddingTop: "4px" }}>
+                <button
+                  type="button"
+                  data-agent-action="start-booking"
+                  onClick={() => setActiveTab("book")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "12px 22px",
+                    borderRadius: "10px",
+                    border: "none",
+                    backgroundColor: palette.accent,
+                    color: palette.accentText,
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  <IconCalendar size={17} color={palette.accentText} />
+                  Agendar Agora
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("services")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "12px 18px",
+                    borderRadius: "10px",
+                    border: `1px solid ${palette.border}`,
+                    backgroundColor: "transparent",
+                    color: palette.ink,
+                    fontSize: "14px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Ver Todos os Serviços
+                </button>
+              </div>
+            </section>
+
+            {/* Specialists Strip (Image #1 inspiration) */}
+            <section>
+              <h2 style={{ margin: "0 0 14px", fontSize: "18px", fontWeight: 700 }}>
+                {isPetStore
+                  ? "Nossa Equipe Pet"
+                  : isLiberalPro
+                    ? "Profissional Responsável"
+                    : "Nossos Especialistas"}
+              </h2>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {props.initialProfessionals.map((pro) => (
+                  <button
+                    key={pro.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProId(pro.id);
+                      setActiveTab("book");
+                    }}
+                    style={{
+                      textAlign: "left",
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${
+                        selectedProId === pro.id ? palette.accent : palette.border
+                      }`,
+                      borderRadius: "14px",
+                      padding: "16px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "14px",
+                      cursor: "pointer",
+                      color: palette.ink,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "48px",
+                        height: "48px",
+                        borderRadius: "14px",
+                        backgroundColor: pro.avatar_color,
+                        color: "#FFFFFF",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontWeight: 700,
+                        fontSize: "16px",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {initials(pro.name)}
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: "15px" }}>
+                        {pro.name}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "12px",
+                          color: palette.inkMuted,
+                          marginTop: "3px",
+                        }}
+                      >
+                        {pro.specialty}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Quick Services List */}
+            <section>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "baseline",
+                  marginBottom: "14px",
+                }}
+              >
+                <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>
+                  Serviços em Destaque
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("services")}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: palette.accent,
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Ver catálogo completo
+                </button>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                {props.initialServices.slice(0, 4).map((service) => (
+                  <article
+                    key={service.id}
+                    data-service-id={service.id}
+                    style={{
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${palette.border}`,
+                      borderRadius: "14px",
+                      padding: "18px",
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      gap: "14px",
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "flex-start",
+                          gap: "10px",
+                        }}
+                      >
+                        <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
+                          {service.name}
+                        </h3>
+                        <strong
+                          style={{
+                            fontSize: "15px",
+                            color: palette.accent,
+                            fontVariantNumeric: "tabular-nums",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {formatBrl(service.price_cents)}
+                        </strong>
+                      </div>
+                      {service.description ? (
+                        <p
+                          style={{
+                            margin: "6px 0 0",
+                            fontSize: "13px",
+                            color: palette.inkMuted,
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {service.description}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        paddingTop: "10px",
+                        borderTop: `1px solid ${palette.border}`,
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          fontSize: "12px",
+                          color: palette.inkMuted,
+                          fontVariantNumeric: "tabular-nums",
+                        }}
+                      >
+                        <IconClock size={14} color={palette.inkMuted} />
+                        {service.duration_minutes} min
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedServiceId(service.id);
+                          setActiveTab("book");
+                        }}
+                        style={{
+                          padding: "7px 14px",
+                          borderRadius: "8px",
+                          border: "none",
+                          backgroundColor: palette.accent,
+                          color: palette.accentText,
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Agendar
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </div>
+        ) : null}
+
+        {/* SERVICES CATALOG TAB */}
+        {activeTab === "services" ? (
+          <section>
+            <h2 style={{ margin: "0 0 14px", fontSize: "22px", fontWeight: 700 }}>
+              Catálogo de Serviços
+            </h2>
+
+            {/* Category Filter Pills */}
+            <div
+              style={{
+                display: "flex",
+                gap: "8px",
+                flexWrap: "wrap",
+                marginBottom: "20px",
+              }}
+            >
+              {categories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    style={{
+                      padding: "8px 16px",
+                      borderRadius: "999px",
+                      border: `1px solid ${active ? palette.accent : palette.border}`,
+                      backgroundColor: active ? palette.accent : palette.surface,
+                      color: active ? palette.accentText : palette.ink,
+                      fontSize: "13px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              {filteredServices.map((service) => (
+                <div
+                  key={service.id}
+                  style={{
+                    backgroundColor: palette.surface,
+                    border: `1px solid ${palette.border}`,
+                    borderRadius: "14px",
+                    padding: "18px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                  }}
+                >
+                  <div style={{ maxWidth: "560px" }}>
+                    <div style={{ fontWeight: 700, fontSize: "16px" }}>
+                      {service.name}
+                    </div>
+                    {service.description ? (
+                      <p
+                        style={{
+                          margin: "4px 0 6px",
+                          fontSize: "13px",
+                          color: palette.inkMuted,
+                        }}
+                      >
+                        {service.description}
+                      </p>
+                    ) : null}
+                    <div
+                      style={{
+                        fontSize: "12px",
+                        color: palette.inkMuted,
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {service.category} • {service.duration_minutes} min
+                      {service.requires_deposit && service.deposit_cents
+                        ? ` • Sinal de ${formatBrl(service.deposit_cents)}`
+                        : ""}
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                    <strong
+                      style={{
+                        fontSize: "17px",
+                        color: palette.accent,
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {formatBrl(service.price_cents)}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedServiceId(service.id);
+                        setActiveTab("book");
+                      }}
+                      style={{
+                        padding: "10px 16px",
+                        borderRadius: "10px",
+                        border: "none",
+                        backgroundColor: palette.accent,
+                        color: palette.accentText,
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Escolher
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {/* BOOKING FLOW TAB (Image #1 + Image #3 Step-by-Step) */}
+        {activeTab === "book" ? (
+          <section id="agendamento">
+            <h2 style={{ margin: "0 0 18px", fontSize: "22px", fontWeight: 700 }}>
+              Agendar Horário
+            </h2>
+
+            <form
+              onSubmit={handleConfirmBooking}
+              data-agent-form="booking"
+              style={{ display: "flex", flexDirection: "column", gap: "22px" }}
+            >
+              {/* Step 1: Service & Specialist */}
+              <div
+                style={{
+                  backgroundColor: palette.surface,
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: "14px",
+                  padding: "20px",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                  gap: "16px",
+                }}
+              >
+                <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                  Serviço
+                  <select
+                    name="service_id"
+                    value={selectedServiceId}
+                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                    style={{
+                      padding: "11px 12px",
+                      borderRadius: "10px",
+                      border: `1px solid ${palette.border}`,
+                      backgroundColor: palette.surfaceAlt,
+                      color: palette.ink,
+                      fontSize: "14px",
+                    }}
+                  >
+                    {props.initialServices.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.duration_minutes} min) — {formatBrl(s.price_cents)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                  Especialista
+                  <select
+                    name="professional_id"
+                    value={selectedProId}
+                    onChange={(e) => setSelectedProId(e.target.value)}
+                    style={{
+                      padding: "11px 12px",
+                      borderRadius: "10px",
+                      border: `1px solid ${palette.border}`,
+                      backgroundColor: palette.surfaceAlt,
+                      color: palette.ink,
+                      fontSize: "14px",
+                    }}
+                  >
+                    <option value="">Qualquer especialista disponível</option>
+                    {props.initialProfessionals.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — {p.specialty}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {/* Step 2: Day Strip & Available Slots */}
+              <div
+                style={{
+                  backgroundColor: palette.surface,
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: "14px",
+                  padding: "20px",
+                }}
+              >
+                <div style={{ fontSize: "14px", fontWeight: 700, marginBottom: "12px" }}>
+                  Escolha o Dia
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(7, minmax(64px, 1fr))",
+                    gap: "8px",
+                    overflowX: "auto",
+                    marginBottom: "20px",
+                  }}
+                >
+                  {upcomingDays.map((d) => {
+                    const active = selectedDate === d.iso;
+                    return (
+                      <button
+                        key={d.iso}
+                        type="button"
+                        onClick={() => setSelectedDate(d.iso)}
+                        style={{
+                          padding: "10px 6px",
+                          borderRadius: "12px",
+                          border: `1px solid ${active ? palette.accent : palette.border}`,
+                          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+                          color: active ? palette.accentText : palette.ink,
+                          cursor: "pointer",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "2px",
+                        }}
+                      >
+                        <span style={{ fontSize: "11px", textTransform: "uppercase", opacity: 0.8 }}>
+                          {d.weekday}
+                        </span>
+                        <strong style={{ fontSize: "17px", fontVariantNumeric: "tabular-nums" }}>
+                          {d.day}
+                        </strong>
+                        <span style={{ fontSize: "11px", opacity: 0.8 }}>{d.month}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ fontSize: "14px", fontWeight: 700, marginBottom: "12px" }}>
+                  Horários Disponíveis
+                </div>
+
+                {loadingSlots ? (
+                  <p style={{ margin: 0, fontSize: "13px", color: palette.inkMuted }}>
+                    Consultando agenda em tempo real...
+                  </p>
+                ) : (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))",
+                      gap: "8px",
+                    }}
+                  >
+                    {uniqueTimeSlots.map((slot) => {
+                      const chosen = selectedTime === slot.time;
+                      return (
+                        <button
+                          key={slot.time}
+                          type="button"
+                          disabled={!slot.available}
+                          onClick={() => setSelectedTime(slot.time)}
+                          style={{
+                            padding: "10px 8px",
+                            borderRadius: "10px",
+                            border: `1px solid ${
+                              chosen
+                                ? palette.accent
+                                : slot.available
+                                  ? palette.border
+                                  : "transparent"
+                            }`,
+                            backgroundColor: chosen
+                              ? palette.accent
+                              : slot.available
+                                ? palette.surfaceAlt
+                                : "transparent",
+                            color: chosen
+                              ? palette.accentText
+                              : slot.available
+                                ? palette.ink
+                                : palette.inkMuted,
+                            opacity: slot.available ? 1 : 0.35,
+                            textDecoration: slot.available ? "none" : "line-through",
+                            fontSize: "14px",
+                            fontWeight: 600,
+                            fontVariantNumeric: "tabular-nums",
+                            cursor: slot.available ? "pointer" : "not-allowed",
+                          }}
+                        >
+                          {slot.time}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Step 3: Customer Info, Payment Preference & Summary */}
+              <div
+                style={{
+                  backgroundColor: palette.surface,
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: "14px",
+                  padding: "20px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "16px",
+                }}
+              >
+                <div style={{ fontSize: "14px", fontWeight: 700 }}>
+                  {isLiberalPro
+                    ? "Modalidade, Seus Dados & Confirmação"
+                    : "Seus Dados & Forma de Pagamento"}
+                </div>
+
+                {availableModes.length > 0 ? (
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: `repeat(${availableModes.length}, minmax(130px, 1fr))`,
+                      gap: "10px",
+                    }}
+                  >
+                    {availableModes.map((mode) => {
+                      const active = attendanceMode === mode;
+                      const label =
+                        mode === "online"
+                          ? "Online (Vídeo)"
+                          : mode === "domicilio"
+                            ? "Em Domicílio"
+                            : "Presencial";
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setAttendanceMode(mode)}
+                          style={{
+                            padding: "11px 12px",
+                            borderRadius: "10px",
+                            border: `1px solid ${active ? palette.accent : palette.border}`,
+                            backgroundColor: active ? palette.accent : palette.surfaceAlt,
+                            color: active ? palette.accentText : palette.ink,
+                            fontSize: "13px",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          {mode === "online" ? (
+                            <IconVideo
+                              size={15}
+                              color={active ? palette.accentText : palette.inkMuted}
+                            />
+                          ) : (
+                            <IconMapPin
+                              size={15}
+                              color={active ? palette.accentText : palette.inkMuted}
+                            />
+                          )}
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                    gap: "14px",
+                  }}
+                >
+                  <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                    {isPetStore ? "Nome do Tutor" : "Nome completo"}
+                    <input
+                      type="text"
+                      name="customer_name"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder={isPetStore ? "Ex.: Fernanda Castro" : "Ex.: Pedro Henrique"}
+                      style={{
+                        padding: "11px 12px",
+                        borderRadius: "10px",
+                        border: `1px solid ${palette.border}`,
+                        backgroundColor: palette.surfaceAlt,
+                        color: palette.ink,
+                        fontSize: "14px",
+                      }}
+                    />
+                  </label>
+
+                  <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                    WhatsApp
+                    <input
+                      type="tel"
+                      name="customer_phone"
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="(85) 99999-0000"
+                      style={{
+                        padding: "11px 12px",
+                        borderRadius: "10px",
+                        border: `1px solid ${palette.border}`,
+                        backgroundColor: palette.surfaceAlt,
+                        color: palette.ink,
+                        fontSize: "14px",
+                      }}
+                    />
+                  </label>
+
+                  {isPetStore ? (
+                    <>
+                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                        Nome do Pet
+                        <input
+                          type="text"
+                          name="pet_name"
+                          required
+                          value={petName}
+                          onChange={(e) => setPetName(e.target.value)}
+                          placeholder="Ex.: Thor, Mel, Luna"
+                          style={{
+                            padding: "11px 12px",
+                            borderRadius: "10px",
+                            border: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surfaceAlt,
+                            color: palette.ink,
+                            fontSize: "14px",
+                          }}
+                        />
+                      </label>
+
+                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
+                        Porte / Raça
+                        <select
+                          name="pet_details"
+                          value={petDetails}
+                          onChange={(e) => setPetDetails(e.target.value)}
+                          style={{
+                            padding: "11px 12px",
+                            borderRadius: "10px",
+                            border: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surfaceAlt,
+                            color: palette.ink,
+                            fontSize: "14px",
+                          }}
+                        >
+                          <option value="Porte Pequeno (até 10kg)">Porte Pequeno (até 10kg)</option>
+                          <option value="Porte Médio (10kg a 25kg)">Porte Médio (10kg a 25kg)</option>
+                          <option value="Porte Grande (acima de 25kg)">Porte Grande (acima de 25kg)</option>
+                          <option value="Gato (Felino)">Gato (Felino)</option>
+                        </select>
+                      </label>
+                    </>
+                  ) : null}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
+                  {(
+                    [
+                      ["pay_on_site", "Pagar no Local"],
+                      ["pix_psp", "Pix (Aprovação PSP)"],
+                      ["card_psp", "Cartão (Checkout PSP)"],
+                    ] as const
+                  ).map(([method, label]) => {
+                    const active = paymentMethod === method;
+                    return (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPaymentMethod(method)}
+                        style={{
+                          padding: "11px 12px",
+                          borderRadius: "10px",
+                          border: `1px solid ${active ? palette.accent : palette.border}`,
+                          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+                          color: active ? palette.accentText : palette.ink,
+                          fontSize: "13px",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "8px",
+                        }}
+                      >
+                        <IconCreditCard
+                          size={15}
+                          color={active ? palette.accentText : palette.inkMuted}
+                        />
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Receipt Summary */}
+                {selectedService ? (
+                  <div
+                    style={{
+                      backgroundColor: palette.surfaceAlt,
+                      borderRadius: "12px",
+                      padding: "14px 16px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ fontSize: "13px", color: palette.inkMuted }}>
+                      <strong style={{ color: palette.ink }}>{selectedService.name}</strong>
+                      <div>
+                        {selectedPro ? selectedPro.name : "Primeiro disponível"} •{" "}
+                        {selectedDate} {selectedTime ? `às ${selectedTime}` : "(selecione o horário)"}
+                      </div>
+                    </div>
+                    <strong
+                      style={{
+                        fontSize: "20px",
+                        color: palette.accent,
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {formatBrl(selectedService.price_cents)}
+                    </strong>
+                  </div>
+                ) : null}
+
+                {bookingError ? (
+                  <div
+                    role="alert"
+                    style={{
+                      padding: "12px 14px",
+                      borderRadius: "10px",
+                      backgroundColor: "rgba(214, 69, 69, 0.14)",
+                      color: "#F87171",
+                      fontSize: "13px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {bookingError}
+                  </div>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={submitting || !selectedTime}
+                  style={{
+                    padding: "14px 20px",
+                    borderRadius: "12px",
+                    border: "none",
+                    backgroundColor: palette.accent,
+                    color: palette.accentText,
+                    fontSize: "15px",
+                    fontWeight: 700,
+                    cursor: submitting || !selectedTime ? "not-allowed" : "pointer",
+                    opacity: submitting || !selectedTime ? 0.55 : 1,
+                  }}
+                >
+                  {submitting
+                    ? "Confirmando horário..."
+                    : "Confirmar Agendamento"}
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : null}
+
+        {/* MY BOOKINGS TAB */}
+        {activeTab === "my_bookings" ? (
+          <section style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <h2 style={{ margin: 0, fontSize: "22px", fontWeight: 700 }}>
+              Meus Agendamentos
+            </h2>
+
+            {latestReceipt ? (
+              <div
+                style={{
+                  backgroundColor: palette.surface,
+                  border: `1px solid ${palette.accent}`,
+                  borderRadius: "14px",
+                  padding: "20px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px", color: palette.accent, fontWeight: 700 }}>
+                  <IconCheck size={18} color={palette.accent} />
+                  {latestReceipt.booking.status === "awaiting_confirmation"
+                    ? "Pré-reserva criada — finalize o sinal para confirmar"
+                    : "Agendamento confirmado!"}
+                </div>
+                <p style={{ margin: "0 0 8px", fontSize: "14px" }}>
+                  <strong>{latestReceipt.booking.service_name}</strong> com{" "}
+                  <strong>{latestReceipt.booking.professional_name}</strong> em{" "}
+                  <strong>{latestReceipt.booking.date}</strong> às{" "}
+                  <strong>{latestReceipt.booking.start_time}</strong>.
+                </p>
+                {latestReceipt.payment_handoff ? (
+                  <div
+                    style={{
+                      marginTop: "12px",
+                      padding: "12px",
+                      borderRadius: "10px",
+                      backgroundColor: palette.surfaceAlt,
+                      fontSize: "12px",
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, marginBottom: "4px" }}>
+                      Sinal de {formatBrl(latestReceipt.payment_handoff.amount_cents)} (Aprovação Humana PSP)
+                    </div>
+                    {latestReceipt.payment_handoff.pix_copy_paste ? (
+                      <code style={{ wordBreak: "break-all", color: palette.inkMuted }}>
+                        {latestReceipt.payment_handoff.pix_copy_paste}
+                      </code>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {savedBookings.length === 0 ? (
+              <div
+                style={{
+                  backgroundColor: palette.surface,
+                  border: `1px solid ${palette.border}`,
+                  borderRadius: "14px",
+                  padding: "32px 20px",
+                  textAlign: "center",
+                }}
+              >
+                <p style={{ margin: "0 0 14px", color: palette.inkMuted, fontSize: "14px" }}>
+                  Você ainda não possui horários agendados neste dispositivo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("book")}
+                  style={{
+                    padding: "10px 18px",
+                    borderRadius: "10px",
+                    border: "none",
+                    backgroundColor: palette.accent,
+                    color: palette.accentText,
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Fazer Primeiro Agendamento
+                </button>
+              </div>
+            ) : (
+              savedBookings.map(({ booking }) => (
+                <div
+                  key={booking.id}
+                  style={{
+                    backgroundColor: palette.surface,
+                    border: `1px solid ${palette.border}`,
+                    borderRadius: "14px",
+                    padding: "16px 18px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: "15px" }}>
+                      {booking.service_name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "13px",
+                        color: palette.inkMuted,
+                        marginTop: "3px",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {booking.professional_name} • {booking.date} • {booking.start_time}–{booking.end_time}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <strong style={{ color: palette.accent, fontVariantNumeric: "tabular-nums" }}>
+                      {formatBrl(booking.price_cents)}
+                    </strong>
+                    <div style={{ fontSize: "12px", color: palette.inkMuted }}>
+                      {booking.status === "confirmed" ? "Confirmado" : "Aguardando sinal"}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+        ) : null}
+
+        {/* Subtle Agent/Muse Discovery Footer */}
+        <footer
+          style={{
+            marginTop: "36px",
+            paddingTop: "16px",
+            borderTop: `1px solid ${palette.border}`,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "10px",
+            fontSize: "12px",
+            color: palette.inkMuted,
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <IconSparkles size={14} color={palette.accent} />
+            Conectado via FlowSync (Pronto para Meta Muse & MCP)
+          </span>
+          <div style={{ display: "flex", gap: "12px" }}>
+            <a href="/.well-known/flowsync.json" style={{ color: palette.inkMuted }}>
+              flowsync.json
+            </a>
+            <a href="/llms.txt" style={{ color: palette.inkMuted }}>
+              llms.txt
+            </a>
+            <a href="/manifest.webmanifest" style={{ color: palette.inkMuted }}>
+              PWA Manifest
+            </a>
+          </div>
+        </footer>
+      </main>
+
+      {/* Fixed Bottom App Navigation Bar (Images #1 & #3) */}
+      <nav
+        aria-label="Navegação do aplicativo"
+        style={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: palette.navBg,
+          borderTop: `1px solid ${palette.border}`,
+          zIndex: 30,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "560px",
+            margin: "0 auto",
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            padding: "8px 10px",
+            gap: "6px",
+          }}
+        >
+          {(
+            [
+              ["home", "Início", IconHome],
+              ["services", "Serviços", BrandIcon],
+              ["book", "Agendar", IconCalendar],
+              ["my_bookings", "Horários", IconUser],
+            ] as const
+          ).map(([tabKey, label, Icon]) => {
+            const active = activeTab === tabKey;
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setActiveTab(tabKey)}
+                style={{
+                  border: "none",
+                  borderRadius: "12px",
+                  padding: "8px 4px",
+                  backgroundColor: active ? palette.accent : "transparent",
+                  color: active ? palette.accentText : palette.inkMuted,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "4px",
+                  fontSize: "11px",
+                  fontWeight: active ? 700 : 500,
+                  cursor: "pointer",
+                }}
+              >
+                <Icon
+                  size={18}
+                  color={active ? palette.accentText : palette.inkMuted}
+                />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

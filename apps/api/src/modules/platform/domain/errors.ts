@@ -1,0 +1,20 @@
+import type { ErrorCode } from "@flowsync/shared-types";
+
+export class PlatformError extends Error {
+  readonly statusCode: number;
+  readonly code: ErrorCode;
+  readonly details?: unknown;
+
+  constructor(
+    statusCode: number,
+    code: ErrorCode,
+    message: string,
+    details?: unknown,
+  ) {
+    super(message);
+    this.name = "PlatformError";
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}

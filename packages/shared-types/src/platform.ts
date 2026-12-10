@@ -1,0 +1,221 @@
+import { z } from "zod";
+import {
+  DomainVerificationStatusSchema,
+  HexColorSchema,
+  MemberRoleSchema,
+  MemberStatusSchema,
+  OrganizationStatusSchema,
+} from "./core.js";
+
+export const SlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$/,
+    "Slug deve conter apenas letras minúsculas, números e hífens (3 a 63 caracteres).",
+  );
+
+export const DomainNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/,
+    "Informe um domínio válido (ex.: salaojoao.com.br).",
+  );
+
+// Auth
+export const RegisterRequestSchema = z.object({
+  email: z.string().trim().email("E-mail inválido.").toLowerCase(),
+  password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres.").max(128),
+  full_name: z.string().trim().min(2, "Informe seu nome completo.").max(120),
+});
+export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email("E-mail inválido.").toLowerCase(),
+  password: z.string().min(1, "Informe sua senha.").max(128),
+});
+export type LoginRequest = z.infer<typeof LoginRequestSchema>;
+
+export const AuthUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  full_name: z.string(),
+  created_at: z.string().datetime(),
+});
+export type AuthUser = z.infer<typeof AuthUserSchema>;
+
+// Organizations & Onboarding
+export const CreateOrganizationRequestSchema = z.object({
+  name: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(120),
+  slug: SlugSchema,
+  business_category: z.string().trim().min(2).max(64).default("HairSalon"),
+  timezone: z.string().trim().min(3).max(64).default("America/Fortaleza"),
+});
+export type CreateOrganizationRequest = z.infer<
+  typeof CreateOrganizationRequestSchema
+>;
+
+export const UpdateOrganizationRequestSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  timezone: z.string().trim().min(3).max(64).optional(),
+  status: OrganizationStatusSchema.optional(),
+});
+export type UpdateOrganizationRequest = z.infer<
+  typeof UpdateOrganizationRequestSchema
+>;
+
+export const BusinessProfileSchema = z.object({
+  organization_id: z.string().uuid(),
+  legal_name: z.string().nullable().optional(),
+  display_name: z.string(),
+  description: z.string().nullable().optional(),
+  business_category: z.string(),
+  email: z.string().email().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  address_line: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  state: z.string().nullable().optional(),
+  website_url: z.string().url().nullable().optional(),
+  logo_url: z.string().url().nullable().optional(),
+  public_status: z.boolean(),
+});
+export type BusinessProfile = z.infer<typeof BusinessProfileSchema>;
+
+export const UpdateBusinessProfileRequestSchema = z.object({
+  legal_name: z.string().trim().max(160).nullable().optional(),
+  display_name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  business_category: z.string().trim().min(2).max(64).optional(),
+  email: z.string().trim().email().nullable().optional(),
+  phone: z.string().trim().max(32).nullable().optional(),
+  address_line: z.string().trim().max(200).nullable().optional(),
+  city: z.string().trim().max(80).nullable().optional(),
+  state: z.string().trim().max(40).nullable().optional(),
+  website_url: z.string().trim().url().nullable().optional(),
+  logo_url: z.string().trim().url().nullable().optional(),
+  public_status: z.boolean().optional(),
+});
+export type UpdateBusinessProfileRequest = z.infer<
+  typeof UpdateBusinessProfileRequestSchema
+>;
+
+export const OrganizationSettingsSchema = z.object({
+  organization_id: z.string().uuid(),
+  brand_primary: HexColorSchema,
+  brand_secondary: HexColorSchema,
+  custom_domain: z.string().nullable().optional(),
+  pwa_enabled: z.boolean(),
+  settings: z.record(z.unknown()).default({}),
+});
+export type OrganizationSettings = z.infer<typeof OrganizationSettingsSchema>;
+
+export const UpdateOrganizationSettingsRequestSchema = z.object({
+  brand_primary: HexColorSchema.optional(),
+  brand_secondary: HexColorSchema.optional(),
+  pwa_enabled: z.boolean().optional(),
+  settings: z.record(z.unknown()).optional(),
+});
+export type UpdateOrganizationSettingsRequest = z.infer<
+  typeof UpdateOrganizationSettingsRequestSchema
+>;
+
+export const OrganizationDetailSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  slug: z.string(),
+  status: OrganizationStatusSchema,
+  timezone: z.string(),
+  role: MemberRoleSchema,
+  profile: BusinessProfileSchema,
+  settings: OrganizationSettingsSchema,
+  created_at: z.string().datetime(),
+  updated_at: z.string().datetime(),
+});
+export type OrganizationDetail = z.infer<typeof OrganizationDetailSchema>;
+
+// Members & RBAC
+export const OrganizationMemberSchema = z.object({
+  organization_id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  email: z.string().email(),
+  full_name: z.string(),
+  role: MemberRoleSchema,
+  status: MemberStatusSchema,
+  created_at: z.string().datetime(),
+});
+export type OrganizationMember = z.infer<typeof OrganizationMemberSchema>;
+
+export const InviteMemberRequestSchema = z.object({
+  email: z.string().trim().email("E-mail inválido.").toLowerCase(),
+  full_name: z.string().trim().min(2).max(120).optional(),
+  role: MemberRoleSchema.default("member"),
+});
+export type InviteMemberRequest = z.infer<typeof InviteMemberRequestSchema>;
+
+export const UpdateMemberRequestSchema = z.object({
+  role: MemberRoleSchema.optional(),
+  status: MemberStatusSchema.optional(),
+});
+export type UpdateMemberRequest = z.infer<typeof UpdateMemberRequestSchema>;
+
+// Domains
+export const OrganizationDomainSchema = z.object({
+  id: z.string().uuid(),
+  organization_id: z.string().uuid(),
+  domain: z.string(),
+  is_primary: z.boolean(),
+  verification_status: DomainVerificationStatusSchema,
+  verification_token: z.string(),
+  verified_at: z.string().datetime().nullable(),
+  created_at: z.string().datetime(),
+});
+export type OrganizationDomain = z.infer<typeof OrganizationDomainSchema>;
+
+export const AddDomainRequestSchema = z.object({
+  domain: DomainNameSchema,
+  is_primary: z.boolean().default(false),
+});
+export type AddDomainRequest = z.infer<typeof AddDomainRequestSchema>;
+
+// Audit Logs
+export const AuditLogEntrySchema = z.object({
+  id: z.string().uuid(),
+  organization_id: z.string().uuid(),
+  actor_type: z.enum(["user", "agent", "system"]),
+  actor_id: z.string().nullable(),
+  action: z.string(),
+  resource_type: z.string(),
+  resource_id: z.string().nullable(),
+  metadata: z.record(z.unknown()),
+  created_at: z.string().datetime(),
+});
+export type AuditLogEntry = z.infer<typeof AuditLogEntrySchema>;
+
+// Public Resolved Storefront
+export const PublicStorefrontPayloadSchema = z.object({
+  organization_id: z.string().uuid(),
+  slug: z.string(),
+  display_name: z.string(),
+  description: z.string().nullable().optional(),
+  business_category: z.string(),
+  phone: z.string().nullable().optional(),
+  address_line: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  state: z.string().nullable().optional(),
+  website_url: z.string().nullable().optional(),
+  logo_url: z.string().nullable().optional(),
+  timezone: z.string(),
+  brand_primary: HexColorSchema,
+  brand_secondary: HexColorSchema,
+  theme_preset: z
+    .enum(["dark_luxury", "classic_light", "modern_blue"])
+    .default("dark_luxury"),
+  pwa_enabled: z.boolean(),
+  public_status: z.literal(true),
+});
+export type PublicStorefrontPayload = z.infer<
+  typeof PublicStorefrontPayloadSchema
+>;

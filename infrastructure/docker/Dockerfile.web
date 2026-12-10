@@ -1,0 +1,56 @@
+# FlowSync Web (Landing + White-Label PWA + Admin) — Production Multi-Stage Dockerfile (Easypanel)
+FROM node:22-alpine AS base
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable && corepack prepare pnpm@10.10.0 --activate
+
+FROM base AS builder
+WORKDIR /app
+
+ARG NEXT_PUBLIC_API_URL=http://localhost:4000
+ARG NEXT_PUBLIC_PLATFORM_BASE_DOMAIN=flowsync.local
+ARG NEXT_PUBLIC_SUPABASE_URL=
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=
+
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV NEXT_PUBLIC_PLATFORM_BASE_DOMAIN=$NEXT_PUBLIC_PLATFORM_BASE_DOMAIN
+ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.base.json ./
+COPY packages/shared-types/package.json packages/shared-types/
+COPY packages/tenant-context/package.json packages/tenant-context/
+COPY packages/design-system/package.json packages/design-system/
+COPY apps/web/package.json apps/web/
+
+RUN pnpm install --frozen-lockfile --filter @flowsync/web...
+
+COPY packages/shared-types packages/shared-types
+COPY packages/tenant-context packages/tenant-context
+COPY packages/design-system packages/design-system
+COPY apps/web apps/web
+
+RUN pnpm --filter @flowsync/shared-types build \
+ && pnpm --filter @flowsync/tenant-context build \
+ && pnpm --filter @flowsync/design-system build \
+ && pnpm --filter @flowsync/web build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+
+COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /app/apps/web/public ./apps/web/public
+
+USER node
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/ || exit 1
+
+CMD ["node", "apps/web/server.js"]
