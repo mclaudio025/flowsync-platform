@@ -24,7 +24,7 @@ No seu computador (`e:\Projeto FlowSyncApps`):
 ```powershell
 git add .
 git commit -m "feat: FlowSync Platform (Sprints 0-2, Landing, Demos e Fiscal NFS-e 2027)"
-git remote add origin https://github.com/SEU-USUARIO/flowsync-platform.git
+git remote add origin https://github.com/mclaudio025/flowsync-platform
 git push -u origin main
 ```
 
