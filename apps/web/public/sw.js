@@ -1,9 +1,11 @@
 /**
- * FlowSync White-Label PWA Service Worker (Sprint 0 Foundation)
- * Security rule (STF-001 Section 15.2):
- * NEVER cache /api/*, /admin/*, authenticated responses, or non-GET requests.
+ * FlowSync White-Label PWA Service Worker
+ * Security & freshness rules (STF-001 Section 15.2):
+ * - NEVER cache /api/*, /admin/*, authenticated responses, or non-GET requests.
+ * - NEVER intercept /_next/* JS/CSS bundles (Next.js manages immutable hashes natively;
+ *   intercepting /_next/static causes stale-chunk hydration errors).
  */
-const STATIC_CACHE = "flowsync-static-v1";
+const STATIC_CACHE = "flowsync-static-v2";
 const STATIC_ASSETS = ["/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -37,18 +39,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Hard security boundary: never intercept or cache API, admin, or authenticated routes
+  // Hard boundary: never intercept API, admin, Next.js bundles, or authenticated routes
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/admin") ||
+    url.pathname.startsWith("/_next/") ||
     request.headers.has("authorization")
   ) {
     return;
   }
 
-  // Only cache safe static public assets
+  // Only cache safe, stable public brand/media assets
   const isSafeStaticAsset =
-    url.pathname.startsWith("/_next/static/") ||
     url.pathname === "/icon.svg" ||
     /\.(?:png|jpg|jpeg|webp|svg|ico|woff2)$/.test(url.pathname);
 
@@ -56,15 +58,17 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== "basic") {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
           return response;
-        }
-        const clone = response.clone();
-        caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
-        return response;
-      });
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
     }),
   );
 });
