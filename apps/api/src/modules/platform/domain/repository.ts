@@ -106,13 +106,19 @@ export interface PlatformRepository {
   ): Promise<OrganizationDomain>;
   isDomainAllowedForTls(domain: string): Promise<boolean>;
 
-  // Public Discovery (Storefront / Meta Muse)
+  // Public Discovery (Storefront / Meta Muse / Directory)
   resolvePublicStorefrontBySlug(
     slug: string,
   ): Promise<PublicStorefrontPayload | undefined>;
   resolvePublicStorefrontByDomain(
     domain: string,
   ): Promise<PublicStorefrontPayload | undefined>;
+  listPublicDirectory(filters?: {
+    city?: string;
+    category?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<PublicStorefrontPayload[]>;
 
   // Audit Logs
   appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry>;

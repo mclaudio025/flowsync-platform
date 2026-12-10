@@ -658,6 +658,47 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     return this.buildPublicStorefront(domainRecord.organization_id);
   }
 
+  async listPublicDirectory(filters?: {
+    city?: string;
+    category?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<PublicStorefrontPayload[]> {
+    const norm = (val: string | null | undefined) =>
+      (val ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+    const cityFilter = norm(filters?.city);
+    const categoryFilter = norm(filters?.category);
+    const queryFilter = norm(filters?.q);
+    const limit = Math.min(Math.max(filters?.limit ?? 60, 1), 100);
+
+    const results: PublicStorefrontPayload[] = [];
+    for (const org of this.orgs.values()) {
+      const sf = this.buildPublicStorefront(org.id);
+      if (!sf) continue;
+
+      if (cityFilter && !norm(sf.city).includes(cityFilter)) continue;
+      if (categoryFilter && norm(sf.business_category) !== categoryFilter) {
+        continue;
+      }
+      if (queryFilter) {
+        const haystack = norm(
+          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.address_line ?? ""}`,
+        );
+        if (!haystack.includes(queryFilter)) continue;
+      }
+
+      results.push(sf);
+      if (results.length >= limit) break;
+    }
+
+    return results;
+  }
+
   async appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry> {
     const entry: AuditLogEntry = {
       id: crypto.randomUUID(),

@@ -694,6 +694,99 @@ export class SupabasePlatformRepository implements PlatformRepository {
     return this.buildPublicStorefront(org.id as string, org.slug as string, org.timezone as string);
   }
 
+  async listPublicDirectory(filters?: {
+    city?: string;
+    category?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<PublicStorefrontPayload[]> {
+    const norm = (val: string | null | undefined) =>
+      (val ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+    const cityFilter = norm(filters?.city);
+    const categoryFilter = norm(filters?.category);
+    const queryFilter = norm(filters?.q);
+    const limit = Math.min(Math.max(filters?.limit ?? 60, 1), 100);
+
+    const [{ data: orgs }, { data: profiles }, { data: settingsRows }] =
+      await Promise.all([
+        this.clients.admin
+          .from("organizations")
+          .select("id, slug, status, timezone")
+          .eq("status", "active")
+          .limit(200),
+        this.clients.admin
+          .from("business_profiles")
+          .select("*")
+          .eq("public_status", true)
+          .limit(200),
+        this.clients.admin
+          .from("organization_settings")
+          .select("*")
+          .limit(200),
+      ]);
+
+    if (!orgs || !profiles) return [];
+
+    const orgMap = new Map(orgs.map((o) => [o.id as string, o]));
+    const settingsMap = new Map(
+      (settingsRows ?? []).map((s) => [s.organization_id as string, s]),
+    );
+
+    const results: PublicStorefrontPayload[] = [];
+    for (const profile of profiles) {
+      const orgId = profile.organization_id as string;
+      const org = orgMap.get(orgId);
+      const settings = settingsMap.get(orgId);
+      if (!org || !settings) continue;
+
+      const rawPreset = (settings.settings as Record<string, unknown> | null)
+        ?.theme_preset;
+      const sf: PublicStorefrontPayload = {
+        organization_id: orgId,
+        slug: org.slug as string,
+        display_name: profile.display_name as string,
+        description: (profile.description as string | null) ?? null,
+        business_category: profile.business_category as string,
+        phone: (profile.phone as string | null) ?? null,
+        address_line: (profile.address_line as string | null) ?? null,
+        city: (profile.city as string | null) ?? null,
+        state: (profile.state as string | null) ?? null,
+        website_url: (profile.website_url as string | null) ?? null,
+        logo_url: (profile.logo_url as string | null) ?? null,
+        timezone: org.timezone as string,
+        brand_primary: (settings.brand_primary as string) ?? "#3157D5",
+        brand_secondary: (settings.brand_secondary as string) ?? "#15A6A0",
+        theme_preset:
+          rawPreset === "classic_light" || rawPreset === "modern_blue"
+            ? rawPreset
+            : "dark_luxury",
+        pwa_enabled: Boolean(settings.pwa_enabled),
+        public_status: true,
+      };
+
+      if (cityFilter && !norm(sf.city).includes(cityFilter)) continue;
+      if (categoryFilter && norm(sf.business_category) !== categoryFilter) {
+        continue;
+      }
+      if (queryFilter) {
+        const haystack = norm(
+          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.address_line ?? ""}`,
+        );
+        if (!haystack.includes(queryFilter)) continue;
+      }
+
+      results.push(sf);
+      if (results.length >= limit) break;
+    }
+
+    return results;
+  }
+
   async appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry> {
     const { data, error } = await this.clients.admin
       .from("audit_logs")

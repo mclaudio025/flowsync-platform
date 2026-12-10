@@ -652,4 +652,33 @@ export async function registerPlatformRoutes(
       return createSuccessEnvelope({ storefront }, req.id);
     },
   );
+
+  app.get<{
+    Querystring: {
+      city?: string;
+      category?: string;
+      q?: string;
+      limit?: string;
+    };
+  }>("/api/v1/public/directory", async (req) => {
+    const rawLimit = Number(req.query.limit ?? 60);
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(Math.max(Math.floor(rawLimit), 1), 100)
+      : 60;
+
+    const businesses = await repo.listPublicDirectory({
+      city: req.query.city,
+      category: req.query.category,
+      q: req.query.q,
+      limit,
+    });
+
+    return createSuccessEnvelope(
+      {
+        businesses,
+        total: businesses.length,
+      },
+      req.id,
+    );
+  });
 }

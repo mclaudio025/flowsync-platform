@@ -237,6 +237,7 @@ export function FlowSyncLanding() {
             <a href="#nota-fiscal">Nota Fiscal 2027</a>
             <a href="#porque-muse">Por que o Muse?</a>
             <a href="#segmentos">Para quem é</a>
+            <Link href="/profissionais">Diretório</Link>
             <a href="#planos">Planos</a>
           </nav>
 

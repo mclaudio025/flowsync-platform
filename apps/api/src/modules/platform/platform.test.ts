@@ -253,6 +253,30 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     });
     expect(lastOwnerDemote.statusCode).toBe(409);
 
+    // PUBLIC DIRECTORY: only organizations with public_status=true appear
+    await app.inject({
+      method: "PATCH",
+      url: `/api/v1/organizations/${orgAId}/profile`,
+      headers: { authorization: `Bearer ${ownerA.token}` },
+      payload: { city: "Recife", state: "PE", public_status: true },
+    });
+    await app.inject({
+      method: "PATCH",
+      url: `/api/v1/organizations/${orgBId}/profile`,
+      headers: { authorization: `Bearer ${ownerB.token}` },
+      payload: { city: "Recife", state: "PE", public_status: false },
+    });
+
+    const dirRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/public/directory?city=Recife",
+    });
+    expect(dirRes.statusCode).toBe(200);
+    const dirBody = dirRes.json();
+    const slugs = dirBody.data.businesses.map((b: { slug: string }) => b.slug);
+    expect(slugs).toContain("org-alpha-sec");
+    expect(slugs).not.toContain("org-beta-sec");
+
     await app.close();
   });
 });

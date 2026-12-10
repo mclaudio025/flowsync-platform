@@ -907,7 +907,7 @@ export function AdminConsole() {
           </button>
 
           <Link
-            href="/demo"
+            href={activeOrg ? `/p/${activeOrg.slug}` : "/demo"}
             style={{
               padding: "9px 12px",
               borderRadius: "8px",
@@ -919,7 +919,7 @@ export function AdminConsole() {
               textAlign: "center",
             }}
           >
-            Abrir App PWA do Cliente →
+            Abrir Minha Página Pública →
           </Link>
 
           <button
@@ -1666,55 +1666,234 @@ export function AdminConsole() {
 
               {/* PROFILE & MUSE SECTION */}
               {activeSection === "profile" ? (
-                <section style={cardStyle}>
-                  <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
-                    Perfil Público & Descoberta Meta Muse
-                  </h2>
-                  <form
-                    onSubmit={handleSaveProfile}
-                    style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}
-                  >
-                    <label style={labelStyle}>
-                      Nome de Exibição
-                      <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={labelStyle}>
-                      Categoria Schema.org
-                      <input type="text" value={category} onChange={(e) => setCategory(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={labelStyle}>
-                      Telefone / WhatsApp
-                      <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={labelStyle}>
-                      Endereço
-                      <input type="text" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={labelStyle}>
-                      Cidade
-                      <input type="text" value={city} onChange={(e) => setCity(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={labelStyle}>
-                      UF
-                      <input type="text" value={stateCode} onChange={(e) => setStateCode(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
-                    </label>
-                    <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
-                      Descrição Pública
-                      <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!isOrgAdmin} style={{ ...inputStyle, fontFamily: "inherit" }} />
-                    </label>
-                    <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: 600 }}>
-                      <input type="checkbox" checked={publicStatus} onChange={(e) => setPublicStatus(e.target.checked)} disabled={!isOrgAdmin} />
-                      Página pública visível para Meta Muse e buscadores
-                    </label>
-                    {isOrgAdmin ? (
-                      <div style={{ gridColumn: "1 / -1" }}>
-                        <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
-                          Salvar Perfil
-                        </Button>
-                      </div>
-                    ) : null}
-                  </form>
-                </section>
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <section style={cardStyle}>
+                    <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
+                      Perfil Público & Descoberta Meta Muse
+                    </h2>
+                    <form
+                      onSubmit={handleSaveProfile}
+                      style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}
+                    >
+                      <label style={labelStyle}>
+                        Nome de Exibição
+                        <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Categoria Schema.org
+                        <input type="text" value={category} onChange={(e) => setCategory(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Telefone / WhatsApp
+                        <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Endereço e Bairro
+                        <input type="text" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: Rua das Flores, 120 - Aldeota" style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Cidade
+                        <input type="text" value={city} onChange={(e) => setCity(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: Fortaleza" style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        UF
+                        <input type="text" value={stateCode} onChange={(e) => setStateCode(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: CE" style={inputStyle} />
+                      </label>
+                      <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+                        Descrição Pública (incluir bairro e especialidades ajuda o Meta Muse a encontrar você)
+                        <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!isOrgAdmin} style={{ ...inputStyle, fontFamily: "inherit" }} />
+                      </label>
+                      <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: 600 }}>
+                        <input type="checkbox" checked={publicStatus} onChange={(e) => setPublicStatus(e.target.checked)} disabled={!isOrgAdmin} />
+                        Página pública visível no Diretório FlowSyncApps, Google e Meta Muse
+                      </label>
+                      {isOrgAdmin ? (
+                        <div style={{ gridColumn: "1 / -1" }}>
+                          <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                            Salvar Perfil
+                          </Button>
+                        </div>
+                      ) : null}
+                    </form>
+                  </section>
+
+                  {/* MAP & META MUSE ACTIVATION GUIDE */}
+                  {(() => {
+                    const siteOrigin =
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : "https://flowsyncapps.com.br";
+                    const publicProfileUrl = `${siteOrigin}/p/${activeOrg.slug}`;
+                    const hasLocation = Boolean(city.trim() && addressLine.trim());
+                    const hasServices = services.length > 0;
+                    const isPublished = activeOrg.profile.public_status;
+
+                    return (
+                      <section style={cardStyle}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap", marginBottom: "16px" }}>
+                          <div>
+                            <h3 style={{ margin: "0 0 6px", fontSize: "18px", fontWeight: 700, color: "#172033" }}>
+                              Ativar no Mapa e no Meta Muse (Guia em 3 Minutos)
+                            </h3>
+                            <p style={{ margin: 0, fontSize: "13px", color: "#667085", lineHeight: 1.55 }}>
+                              Sua página já está pronta com Schema.org, Sitemap XML e <code>/llms.txt</code> liberados para o <code>Meta-ExternalAgent</code>. Conecte seu link nos 3 mapas abaixo para aparecer nas buscas locais.
+                            </p>
+                          </div>
+                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            <StatusBadge tone={isPublished ? "success" : "warning"}>
+                              {isPublished ? "Perfil Público Ativo" : "Perfil Oculto"}
+                            </StatusBadge>
+                            <StatusBadge tone={hasLocation ? "success" : "warning"}>
+                              {hasLocation ? "Cidade & Bairro OK" : "Preencha Cidade/Bairro"}
+                            </StatusBadge>
+                            <StatusBadge tone={hasServices ? "success" : "warning"}>
+                              {hasServices ? `${services.length} serviço(s)` : "Cadastre 1 serviço"}
+                            </StatusBadge>
+                          </div>
+                        </div>
+
+                        {/* Shareable Public Link */}
+                        <div
+                          style={{
+                            padding: "14px 16px",
+                            borderRadius: "10px",
+                            backgroundColor: "#F7F9FC",
+                            border: "1px solid #E4E8F0",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "12px",
+                            flexWrap: "wrap",
+                            marginBottom: "18px",
+                          }}
+                        >
+                          <div style={{ minWidth: "200px", flex: 1 }}>
+                            <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "#667085", marginBottom: "4px" }}>
+                              Seu link público pronto para o Muse e clientes
+                            </div>
+                            <code style={{ fontSize: "13px", fontWeight: 600, color: "#172033", wordBreak: "break-all" }}>
+                              {publicProfileUrl}
+                            </code>
+                          </div>
+                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              style={{ backgroundColor: accentColor }}
+                              onClick={() => {
+                                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                  void navigator.clipboard.writeText(publicProfileUrl);
+                                  showMessage("success", "Link público copiado! Agora cole no Instagram, Google e OpenStreetMap.");
+                                }
+                              }}
+                            >
+                              Copiar Link
+                            </Button>
+                            <Link
+                              href={`/p/${activeOrg.slug}`}
+                              target="_blank"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                padding: "9px 14px",
+                                borderRadius: "8px",
+                                border: "1px solid #D0D5DD",
+                                backgroundColor: "#FFFFFF",
+                                color: "#172033",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                textDecoration: "none",
+                              }}
+                            >
+                              Abrir Página
+                            </Link>
+                            <Link
+                              href="/profissionais"
+                              target="_blank"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                padding: "9px 14px",
+                                borderRadius: "8px",
+                                border: "1px solid #D0D5DD",
+                                backgroundColor: "#FFFFFF",
+                                color: "#172033",
+                                fontSize: "13px",
+                                fontWeight: 600,
+                                textDecoration: "none",
+                              }}
+                            >
+                              Ver Diretório
+                            </Link>
+                          </div>
+                        </div>
+
+                        {/* 3-Step Map Checklist */}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+                          <div style={{ padding: "16px", borderRadius: "10px", border: "1px solid #E4E8F0", backgroundColor: "#FFFFFF" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 700, color: "#3157D5", marginBottom: "6px" }}>
+                              Passo 1 • Ecossistema Meta (Prioridade)
+                            </div>
+                            <strong style={{ display: "block", fontSize: "14px", marginBottom: "6px" }}>
+                              Instagram Profissional & Página Facebook
+                            </strong>
+                            <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#667085", lineHeight: 1.5 }}>
+                              Coloque seu endereço/cidade e cole seu link público no campo <strong>Site</strong> e no botão <strong>Agendar</strong>. O Muse usa dados da própria Meta.
+                            </p>
+                            <a
+                              href="https://business.facebook.com/"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ fontSize: "13px", fontWeight: 600, color: "#3157D5", textDecoration: "none" }}
+                            >
+                              Abrir Meta Business Suite →
+                            </a>
+                          </div>
+
+                          <div style={{ padding: "16px", borderRadius: "10px", border: "1px solid #E4E8F0", backgroundColor: "#FFFFFF" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 700, color: "#15A6A0", marginBottom: "6px" }}>
+                              Passo 2 • Busca Local e Mapas
+                            </div>
+                            <strong style={{ display: "block", fontSize: "14px", marginBottom: "6px" }}>
+                              Google Perfil da Empresa
+                            </strong>
+                            <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#667085", lineHeight: 1.5 }}>
+                              Crie ou atualize sua ficha gratuita no Google Maps colando o link público em <strong>Site</strong> e em <strong>Link de agendamento</strong>.
+                            </p>
+                            <a
+                              href="https://business.google.com/create"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ fontSize: "13px", fontWeight: 600, color: "#15A6A0", textDecoration: "none" }}
+                            >
+                              Ativar no Google Maps →
+                            </a>
+                          </div>
+
+                          <div style={{ padding: "16px", borderRadius: "10px", border: "1px solid #E4E8F0", backgroundColor: "#FFFFFF" }}>
+                            <div style={{ fontSize: "12px", fontWeight: 700, color: "#172033", marginBottom: "6px" }}>
+                              Passo 3 • Mapas Abertos para IAs
+                            </div>
+                            <strong style={{ display: "block", fontSize: "14px", marginBottom: "6px" }}>
+                              OpenStreetMap (OSM)
+                            </strong>
+                            <p style={{ margin: "0 0 12px", fontSize: "13px", color: "#667085", lineHeight: 1.5 }}>
+                              Marque seu ponto no mapa aberto adicionando a tag <code>website</code> com seu link público para ser lido por aplicativos e assistentes de IA.
+                            </p>
+                            <a
+                              href="https://www.openstreetmap.org/"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{ fontSize: "13px", fontWeight: 600, color: "#172033", textDecoration: "none" }}
+                            >
+                              Abrir OpenStreetMap →
+                            </a>
+                          </div>
+                        </div>
+                      </section>
+                    );
+                  })()}
+                </div>
               ) : null}
 
               {/* MEMBERS & RBAC */}
