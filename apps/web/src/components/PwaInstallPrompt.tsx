@@ -42,30 +42,18 @@ export function PwaInstallPrompt({
   if (!enabled) return null;
 
   if (installed) {
-    return (
-      <span style={{ fontSize: "13px", fontWeight: 600, color: "#16865B" }}>
-        Aplicativo instalado
-      </span>
-    );
+    return null;
   }
 
   if (!deferredPrompt) {
-    return (
-      <span
-        style={{
-          fontSize: "12px",
-          color: "var(--fs-text-secondary, #667085)",
-        }}
-      >
-        PWA habilitado — adicione à tela inicial no navegador
-      </span>
-    );
+    return null;
   }
 
   return (
     <Button
       type="button"
       variant="secondary"
+      style={{ padding: "8px 12px", fontSize: "13px", whiteSpace: "nowrap" }}
       onClick={async () => {
         await deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
@@ -75,7 +63,7 @@ export function PwaInstallPrompt({
         setDeferredPrompt(null);
       }}
     >
-      Instalar App {appName}
+      Instalar App
     </Button>
   );
 }

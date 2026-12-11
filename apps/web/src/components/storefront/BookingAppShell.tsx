@@ -64,6 +64,26 @@ function formatBrl(cents: number): string {
   }).format(cents / 100);
 }
 
+function formatOpeningHoursPtBr(hours: string[]): string {
+  const dayMap: Record<string, string> = {
+    Mo: "Seg",
+    Tu: "Ter",
+    We: "Qua",
+    Th: "Qui",
+    Fr: "Sex",
+    Sa: "Sáb",
+    Su: "Dom",
+  };
+  return hours
+    .map((entry) =>
+      entry
+        .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su)-(Mo|Tu|We|Th|Fr|Sa|Su)\b/g, (_, a: string, b: string) => `${dayMap[a] ?? a} a ${dayMap[b] ?? b}`)
+        .replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su)\b/g, (d) => dayMap[d] ?? d)
+        .replace(/(\d{2}:\d{2})-(\d{2}:\d{2})/g, "$1 às $2"),
+    )
+    .join(" • ");
+}
+
 function getNextDays(count = 7): Array<{ iso: string; weekday: string; day: string; month: string }> {
   const days: Array<{ iso: string; weekday: string; day: string; month: string }> = [];
   const base = new Date();
@@ -392,7 +412,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
             gap: "12px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
             <div
               style={{
                 width: "40px",
@@ -410,14 +430,15 @@ export function BookingAppShell(props: BookingAppShellProps) {
             >
               <BrandIcon size={20} color={palette.accentText} />
             </div>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                 <h1
                   style={{
                     margin: 0,
-                    fontSize: "17px",
+                    fontSize: "16px",
                     fontWeight: 700,
                     letterSpacing: "-0.02em",
+                    lineHeight: 1.25,
                   }}
                 >
                   {props.displayName}
@@ -432,6 +453,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       color: palette.inkMuted,
                       fontSize: "11px",
                       fontWeight: 600,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {props.professionalCredential}
@@ -442,19 +464,24 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "6px",
+                  gap: "5px",
                   fontSize: "12px",
                   color: palette.inkMuted,
-                  marginTop: "2px",
+                  marginTop: "3px",
+                  lineHeight: 1.35,
                 }}
               >
-                <IconMapPin size={13} color={palette.inkMuted} />
-                <span>{props.address}</span>
+                <span style={{ flexShrink: 0, display: "inline-flex" }}>
+                  <IconMapPin size={13} color={palette.inkMuted} />
+                </span>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {props.address}
+                </span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
             <PwaInstallPrompt
               appName={props.shortName}
               enabled={props.pwaEnabled}
@@ -469,6 +496,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 textDecoration: "none",
                 fontSize: "13px",
                 fontWeight: 600,
+                whiteSpace: "nowrap",
               }}
             >
               Admin
@@ -510,9 +538,12 @@ export function BookingAppShell(props: BookingAppShellProps) {
               >
                 {isPetStore
                   ? "Reserve o banho e tosa do seu pet em menos de 1 minuto."
-                  : isLiberalPro
-                    ? "Agende sua consulta presencial ou online em menos de 1 minuto."
-                    : "Reserve seu próximo horário em menos de 1 minuto."}
+                  : props.serviceModes?.includes("domicilio") &&
+                      !props.serviceModes?.includes("online")
+                    ? "Agende seu atendimento em domicílio em menos de 1 minuto."
+                    : isLiberalPro
+                      ? "Agende sua consulta presencial ou online em menos de 1 minuto."
+                      : "Reserve seu próximo horário em menos de 1 minuto."}
               </h2>
               <p
                 style={{
@@ -523,10 +554,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   maxWidth: "56ch",
                 }}
               >
-                {props.description} Atendimento: {props.openingHours.join(" • ")}.
+                {props.description} Atendimento: {formatOpeningHoursPtBr(props.openingHours)}.
               </p>
 
-              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", paddingTop: "4px" }}>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", paddingTop: "4px" }}>
                 <button
                   type="button"
                   data-agent-action="start-booking"
@@ -534,8 +565,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: "8px",
-                    padding: "12px 22px",
+                    flex: "1 1 170px",
+                    padding: "13px 20px",
                     borderRadius: "10px",
                     border: "none",
                     backgroundColor: palette.accent,
@@ -554,8 +587,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: "8px",
-                    padding: "12px 18px",
+                    flex: "1 1 170px",
+                    padding: "13px 18px",
                     borderRadius: "10px",
                     border: `1px solid ${palette.border}`,
                     backgroundColor: "transparent",
