@@ -201,18 +201,70 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
   },
 ];
 
+function getServerApiCandidates(rawHost?: string | null): string[] {
+  const candidates: string[] = [];
+  const add = (val: string | undefined) => {
+    const clean = val?.trim().replace(/\/$/, "");
+    if (
+      clean &&
+      /^https?:\/\//i.test(clean) &&
+      !clean.includes(",") &&
+      !clean.includes("SEU-DOMINIO") &&
+      !candidates.includes(clean)
+    ) {
+      candidates.push(clean);
+    }
+  };
+
+  add(process.env.INTERNAL_API_URL);
+  add(process.env.NEXT_PUBLIC_API_URL);
+
+  const host = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
+  if (host.includes("flowsyncapps.com.br") || process.env.NODE_ENV === "production") {
+    add("https://api.flowsyncapps.com.br");
+  }
+  add("http://localhost:4000");
+
+  return candidates;
+}
+
+async function fetchFromApiCandidates(
+  path: string,
+  rawHost?: string | null,
+): Promise<{ response: Response; baseUrl: string } | null> {
+  const candidates = getServerApiCandidates(rawHost);
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const baseUrl = candidates[i]!;
+    const timeoutMs = i === 0 && baseUrl.startsWith("http://flowsync") ? 2500 : 6000;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(`${baseUrl}${path}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      // If this endpoint answered (200 or real 404), trust it; only fallback on 5xx/network error
+      if (response.status < 500) {
+        return { response, baseUrl };
+      }
+    } catch {
+      clearTimeout(timeout);
+    }
+  }
+
+  return null;
+}
+
 export async function fetchPublicDirectory(filters?: {
   city?: string;
   categorySlug?: string;
   q?: string;
   limit?: number;
+  rawHost?: string | null;
 }): Promise<{ businesses: PublicStorefrontPayload[]; source: "api" | "fallback" }> {
-  const apiUrl = (
-    process.env.INTERNAL_API_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://localhost:4000"
-  ).replace(/\/$/, "");
-
   const params = new URLSearchParams();
   if (filters?.city) params.set("city", filters.city);
   if (filters?.q) params.set("q", filters.q);
@@ -228,17 +280,12 @@ export async function fetchPublicDirectory(filters?: {
   let businesses: PublicStorefrontPayload[] = [];
   let source: "api" | "fallback" = "fallback";
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-    const response = await fetch(
-      `${apiUrl}/api/v1/public/directory${params.toString() ? `?${params.toString()}` : ""}`,
-      { cache: "no-store", signal: controller.signal },
-    );
-    clearTimeout(timeout);
+  const path = `/api/v1/public/directory${params.toString() ? `?${params.toString()}` : ""}`;
+  const hit = await fetchFromApiCandidates(path, filters?.rawHost);
 
-    if (response.ok) {
-      const json = (await response.json()) as {
+  if (hit && hit.response.ok) {
+    try {
+      const json = (await hit.response.json()) as {
         success?: boolean;
         data?: { businesses?: PublicStorefrontPayload[] };
       };
@@ -246,8 +293,11 @@ export async function fetchPublicDirectory(filters?: {
         businesses = json.data.businesses;
         source = "api";
       }
+    } catch {
+      businesses = FALLBACK_DIRECTORY_BUSINESSES;
+      source = "fallback";
     }
-  } catch {
+  } else {
     businesses = FALLBACK_DIRECTORY_BUSINESSES;
     source = "fallback";
   }
@@ -285,29 +335,26 @@ export async function resolvePublicBusinessPage(
   const cleanSlug = slug.trim().toLowerCase();
   if (!cleanSlug) return null;
 
-  const apiUrl = (
-    process.env.INTERNAL_API_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://localhost:4000"
-  ).replace(/\/$/, "");
-
   const baseFallback = resolveStorefrontForHost(rawHost);
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2000);
-    const response = await fetch(
-      `${apiUrl}/api/v1/public/resolve?slug=${encodeURIComponent(cleanSlug)}`,
-      { cache: "no-store", signal: controller.signal },
-    );
-    clearTimeout(timeout);
+  const hit = await fetchFromApiCandidates(
+    `/api/v1/public/resolve?slug=${encodeURIComponent(cleanSlug)}`,
+    rawHost,
+  );
 
-    if (response.status === 404) {
-      return null;
-    }
+  if (!hit) {
+    // Allow built-in demo slug if API is temporarily unreachable
+    if (cleanSlug === "barberflow-demo") return baseFallback;
+    return null;
+  }
 
-    if (response.ok) {
-      const envelope = (await response.json()) as {
+  if (hit.response.status === 404) {
+    return null;
+  }
+
+  if (hit.response.ok) {
+    try {
+      const envelope = (await hit.response.json()) as {
         success?: boolean;
         data?: { storefront?: PublicStorefrontPayload };
       };
@@ -318,10 +365,13 @@ export async function resolvePublicBusinessPage(
       let professionals: Professional[] = [];
 
       try {
+        const catController = new AbortController();
+        const catTimeout = setTimeout(() => catController.abort(), 5000);
         const catRes = await fetch(
-          `${apiUrl}/api/v1/public/businesses/${encodeURIComponent(sf.slug)}/catalog`,
-          { cache: "no-store" },
+          `${hit.baseUrl}/api/v1/public/businesses/${encodeURIComponent(sf.slug)}/catalog`,
+          { cache: "no-store", signal: catController.signal },
         );
+        clearTimeout(catTimeout);
         if (catRes.ok) {
           const catJson = (await catRes.json()) as {
             success?: boolean;
@@ -377,10 +427,9 @@ export async function resolvePublicBusinessPage(
         catalogServices,
         professionals,
       };
+    } catch {
+      return null;
     }
-  } catch {
-    // Allow built-in demo slugs when API is temporarily offline
-    if (cleanSlug === "barberflow-demo") return baseFallback;
   }
 
   return null;

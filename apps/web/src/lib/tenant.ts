@@ -226,6 +226,30 @@ export function resolveStorefrontForHost(
   };
 }
 
+function getLiveApiCandidates(rawHost: string | null | undefined): string[] {
+  const candidates: string[] = [];
+  const add = (val: string | undefined) => {
+    const clean = val?.trim().replace(/\/$/, "");
+    if (
+      clean &&
+      /^https?:\/\//i.test(clean) &&
+      !clean.includes(",") &&
+      !clean.includes("SEU-DOMINIO") &&
+      !candidates.includes(clean)
+    ) {
+      candidates.push(clean);
+    }
+  };
+  add(process.env.INTERNAL_API_URL);
+  add(process.env.NEXT_PUBLIC_API_URL);
+  const host = (rawHost ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
+  if (host.includes("flowsyncapps.com.br") || process.env.NODE_ENV === "production") {
+    add("https://api.flowsyncapps.com.br");
+  }
+  add("http://localhost:4000");
+  return candidates;
+}
+
 /**
  * Live Sprint 1+2 tenant resolver: queries apps/api for both white-label branding
  * and Business Core catalog (services + professionals) using the trusted Host header.
@@ -234,84 +258,87 @@ export async function resolveStorefrontLive(
   rawHost: string | null | undefined,
 ): Promise<ResolvedTenantStorefront> {
   const fallback = resolveStorefrontForHost(rawHost);
-  const apiUrl = (
-    process.env.INTERNAL_API_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://localhost:4000"
-  ).replace(/\/$/, "");
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1500);
-    const response = await fetch(
-      `${apiUrl}/api/v1/public/resolve?host=${encodeURIComponent(fallback.host)}`,
-      { cache: "no-store", signal: controller.signal },
-    );
-    clearTimeout(timeout);
-
-    if (!response.ok) return fallback;
-    const envelope = (await response.json()) as {
-      success?: boolean;
-      data?: { storefront?: PublicStorefrontPayload };
-    };
-    const sf = envelope.data?.storefront;
-    if (!envelope.success || !sf) return fallback;
-
-    let catalogServices = fallback.catalogServices;
-    let professionals = fallback.professionals;
-
+  for (const apiUrl of getLiveApiCandidates(rawHost)) {
     try {
-      const catRes = await fetch(
-        `${apiUrl}/api/v1/public/businesses/${encodeURIComponent(sf.slug)}/catalog`,
-        { cache: "no-store" },
+      const controller = new AbortController();
+      const timeout = setTimeout(
+        () => controller.abort(),
+        apiUrl.startsWith("http://flowsync") ? 2000 : 5000,
       );
-      if (catRes.ok) {
-        const catJson = (await catRes.json()) as {
-          success?: boolean;
-          data?: { services?: ServiceItem[]; professionals?: Professional[] };
-        };
-        if (catJson.success && catJson.data?.services) {
-          catalogServices = catJson.data.services;
+      const response = await fetch(
+        `${apiUrl}/api/v1/public/resolve?host=${encodeURIComponent(fallback.host)}`,
+        { cache: "no-store", signal: controller.signal },
+      );
+      clearTimeout(timeout);
+
+      if (response.status === 404) return fallback;
+      if (!response.ok) continue;
+      const envelope = (await response.json()) as {
+        success?: boolean;
+        data?: { storefront?: PublicStorefrontPayload };
+      };
+      const sf = envelope.data?.storefront;
+      if (!envelope.success || !sf) return fallback;
+
+      let catalogServices = fallback.catalogServices;
+      let professionals = fallback.professionals;
+
+      try {
+        const catRes = await fetch(
+          `${apiUrl}/api/v1/public/businesses/${encodeURIComponent(sf.slug)}/catalog`,
+          { cache: "no-store" },
+        );
+        if (catRes.ok) {
+          const catJson = (await catRes.json()) as {
+            success?: boolean;
+            data?: { services?: ServiceItem[]; professionals?: Professional[] };
+          };
+          if (catJson.success && catJson.data?.services) {
+            catalogServices = catJson.data.services;
+          }
+          if (catJson.success && catJson.data?.professionals) {
+            professionals = catJson.data.professionals;
+          }
         }
-        if (catJson.success && catJson.data?.professionals) {
-          professionals = catJson.data.professionals;
-        }
+      } catch {
+        // Keep fallback catalog if catalog fetch times out
       }
+
+      const fullAddress = [sf.address_line, sf.city, sf.state]
+        .filter(Boolean)
+        .join(" — ");
+
+      return {
+        ...fallback,
+        slug: sf.slug,
+        source: "api",
+        themePreset: sf.theme_preset ?? "dark_luxury",
+        brand: {
+          displayName: sf.display_name,
+          shortName: sf.display_name.slice(0, 18),
+          description: sf.description ?? fallback.brand.description,
+          category: sf.business_category,
+          brandPrimary: sf.brand_primary,
+          brandSecondary: sf.brand_secondary,
+          logoUrl: sf.logo_url ?? undefined,
+          pwaEnabled: sf.pwa_enabled,
+          timezone: sf.timezone,
+          phone: sf.phone ?? fallback.brand.phone,
+          city: sf.city ?? fallback.brand.city,
+          state: sf.state ?? fallback.brand.state,
+          address: fullAddress || fallback.brand.address,
+        },
+        services: mapServiceItemsToPublic(catalogServices),
+        catalogServices,
+        professionals,
+      };
     } catch {
-      // Keep fallback catalog if catalog fetch times out
+      // Try next API candidate
     }
-
-    const fullAddress = [sf.address_line, sf.city, sf.state]
-      .filter(Boolean)
-      .join(" — ");
-
-    return {
-      ...fallback,
-      slug: sf.slug,
-      source: "api",
-      themePreset: sf.theme_preset ?? "dark_luxury",
-      brand: {
-        displayName: sf.display_name,
-        shortName: sf.display_name.slice(0, 18),
-        description: sf.description ?? fallback.brand.description,
-        category: sf.business_category,
-        brandPrimary: sf.brand_primary,
-        brandSecondary: sf.brand_secondary,
-        logoUrl: sf.logo_url ?? undefined,
-        pwaEnabled: sf.pwa_enabled,
-        timezone: sf.timezone,
-        phone: sf.phone ?? fallback.brand.phone,
-        city: sf.city ?? fallback.brand.city,
-        state: sf.state ?? fallback.brand.state,
-        address: fullAddress || fallback.brand.address,
-      },
-      services: mapServiceItemsToPublic(catalogServices),
-      catalogServices,
-      professionals,
-    };
-  } catch {
-    return fallback;
   }
+
+  return fallback;
 }
 
 export async function resolveStorefrontBySlugLive(
