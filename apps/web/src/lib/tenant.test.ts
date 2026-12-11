@@ -16,4 +16,16 @@ describe("apps/web tenant & Muse discovery helpers", () => {
     expect(jsonLd.potentialAction["@type"]).toBe("ReserveAction");
     expect(jsonLd.hasOfferCatalog.itemListElement.length).toBeGreaterThan(0);
   });
+
+  it("resolves flowsyncapps.com.br and www.flowsyncapps.com.br as platform_root landing page", () => {
+    expect(resolveStorefrontForHost("flowsyncapps.com.br").resolutionKind).toBe(
+      "platform_root",
+    );
+    expect(
+      resolveStorefrontForHost("www.flowsyncapps.com.br").resolutionKind,
+    ).toBe("platform_root");
+    const sub = resolveStorefrontForHost("maria.flowsyncapps.com.br");
+    expect(sub.resolutionKind).toBe("subdomain");
+    expect(sub.slug).toBe("maria");
+  });
 });

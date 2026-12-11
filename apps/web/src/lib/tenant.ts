@@ -152,14 +152,32 @@ export function formatBrl(cents: number): string {
   }).format(cents / 100);
 }
 
+function resolveEffectiveBaseDomain(rawHost: string | null | undefined): string {
+  const normalizedHost = (rawHost ?? "").split(",")[0]?.trim().toLowerCase().replace(/:\d+$/, "") ?? "";
+  if (normalizedHost === "flowsync.local" || normalizedHost.endsWith(".flowsync.local")) {
+    return "flowsync.local";
+  }
+
+  const runtimeBase = process.env.PLATFORM_BASE_DOMAIN?.trim();
+  if (runtimeBase && !runtimeBase.includes(",") && !runtimeBase.includes("SEU-DOMINIO")) {
+    return runtimeBase;
+  }
+
+  const buildBase = process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN?.trim();
+  if (buildBase && !buildBase.includes(",") && !buildBase.includes("SEU-DOMINIO")) {
+    return buildBase;
+  }
+
+  return "flowsyncapps.com.br";
+}
+
 /**
  * Synchronous fallback tenant resolver for offline dev/build and unit testing.
  */
 export function resolveStorefrontForHost(
   rawHost: string | null | undefined,
 ): ResolvedTenantStorefront {
-  const baseDomain =
-    process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN ?? "flowsync.local";
+  const baseDomain = resolveEffectiveBaseDomain(rawHost);
   const resolution = resolveTenantFromHost(rawHost, baseDomain);
 
   const slug =

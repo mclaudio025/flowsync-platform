@@ -31,9 +31,26 @@ import type {
   UpdateServiceRequest,
 } from "@flowsync/shared-types";
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"
-).replace(/\/$/, "");
+function resolveApiBase(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (
+    configured &&
+    /^https?:\/\//i.test(configured) &&
+    !configured.includes(",") &&
+    !configured.includes("SEU-DOMINIO")
+  ) {
+    return configured.replace(/\/$/, "");
+  }
+
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname.toLowerCase();
+    if (host === "flowsyncapps.com.br" || host.endsWith(".flowsyncapps.com.br")) {
+      return "https://api.flowsyncapps.com.br";
+    }
+  }
+
+  return "http://localhost:4000";
+}
 
 export class ApiClientError extends Error {
   readonly code: string;
@@ -64,7 +81,7 @@ async function apiRequest<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${resolveApiBase()}${path}`, {
     method: options.method ?? "GET",
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
