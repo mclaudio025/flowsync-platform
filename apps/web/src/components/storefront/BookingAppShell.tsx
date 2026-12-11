@@ -44,6 +44,7 @@ interface BookingAppShellProps {
   professionalCredential?: string;
   serviceModes?: ServiceAttendanceMode[];
   pwaEnabled: boolean;
+  showAdminButton?: boolean;
   initialServices: ServiceItem[];
   initialProfessionals: Professional[];
 }
@@ -485,22 +486,26 @@ export function BookingAppShell(props: BookingAppShellProps) {
             <PwaInstallPrompt
               appName={props.shortName}
               enabled={props.pwaEnabled}
+              accentColor={palette.accent}
+              accentText={palette.accentText}
             />
-            <Link
-              href="/admin"
-              style={{
-                padding: "8px 12px",
-                borderRadius: "8px",
-                border: `1px solid ${palette.border}`,
-                color: palette.ink,
-                textDecoration: "none",
-                fontSize: "13px",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-              }}
-            >
-              Admin
-            </Link>
+            {props.showAdminButton ? (
+              <Link
+                href="/admin"
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: "8px",
+                  border: `1px solid ${palette.border}`,
+                  color: palette.ink,
+                  textDecoration: "none",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Admin
+              </Link>
+            ) : null}
           </div>
         </div>
       </header>
