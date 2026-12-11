@@ -1,24 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import "@flowsync/design-system/tokens.css";
 import { FlowSyncThemeProvider } from "@flowsync/design-system";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { resolveStorefrontLive } from "@/lib/tenant";
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
-  display: "swap",
-  variable: "--font-display",
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const headerStore = await headers();
@@ -84,9 +69,27 @@ export default async function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${inter.className} ${inter.variable} ${plusJakarta.variable}`}
+      style={
+        {
+          "--font-inter": "'Inter', system-ui, -apple-system, sans-serif",
+          "--font-display":
+            "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif",
+        } as React.CSSProperties
+      }
     >
-      <body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        />
+      </head>
+      <body style={{ fontFamily: "var(--font-inter)" }}>
         <FlowSyncThemeProvider
           theme={{
             brandPrimary: tenant.brand.brandPrimary,
