@@ -29,9 +29,15 @@ export async function generateMetadata(): Promise<Metadata> {
       title: "FlowSyncApps — Abra as portas do seu negócio para o Muse",
       description:
         "Aplicativo PWA próprio, agenda inteligente e conexão direta com o Meta Muse e agentes de IA para cabeleireiros, barbearias, manicures, pet shops e negócios locais.",
+      manifest: "/manifest.webmanifest",
+      appleWebApp: {
+        capable: true,
+        statusBarStyle: "default",
+        title: "FlowSyncApps",
+      },
       icons: {
-        icon: "/icon.svg",
-        apple: "/icon.svg",
+        icon: "/icon-192.png",
+        apple: "/icon-192.png",
       },
     };
   }
@@ -48,8 +54,8 @@ export async function generateMetadata(): Promise<Metadata> {
         }
       : undefined,
     icons: {
-      icon: "/icon.svg",
-      apple: "/icon.svg",
+      icon: "/icon-192.png",
+      apple: "/icon-192.png",
     },
   };
 }

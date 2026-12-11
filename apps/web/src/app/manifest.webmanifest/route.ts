@@ -1,8 +1,97 @@
 import { NextResponse } from "next/server";
+import { resolvePublicBusinessPage } from "@/lib/directory";
 import { resolveStorefrontLive } from "@/lib/tenant";
 
+const PNG_ICONS = [
+  {
+    src: "/icon-192.png",
+    sizes: "192x192",
+    type: "image/png",
+    purpose: "any",
+  },
+  {
+    src: "/icon-512.png",
+    sizes: "512x512",
+    type: "image/png",
+    purpose: "any",
+  },
+  {
+    src: "/icon-512.png",
+    sizes: "512x512",
+    type: "image/png",
+    purpose: "maskable",
+  },
+];
+
 export async function GET(request: Request) {
-  const tenant = await resolveStorefrontLive(request.headers.get("host"));
+  const url = new URL(request.url);
+  const slugParam = url.searchParams.get("slug")?.trim().toLowerCase();
+  const host = request.headers.get("host");
+
+  // Per-business white-label PWA manifest for /p/[slug]
+  if (slugParam) {
+    const biz = await resolvePublicBusinessPage(slugParam, host);
+    if (!biz || !biz.brand.pwaEnabled) {
+      return NextResponse.json(
+        { error: "PWA disabled or organization not found" },
+        { status: 404 },
+      );
+    }
+
+    const manifest = {
+      id: `/p/${biz.slug}`,
+      name: biz.brand.displayName,
+      short_name: biz.brand.shortName.slice(0, 14),
+      description: biz.brand.description,
+      start_url: `/p/${biz.slug}?source=pwa`,
+      scope: "/",
+      display: "standalone",
+      orientation: "portrait",
+      background_color:
+        biz.themePreset === "dark_luxury" ? "#0B0D12" : "#F7F9FC",
+      theme_color: biz.brand.brandPrimary || "#3157D5",
+      lang: "pt-BR",
+      categories: ["business", "lifestyle"],
+      icons: PNG_ICONS,
+    };
+
+    return new NextResponse(JSON.stringify(manifest, null, 2), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/manifest+json; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  }
+
+  const tenant = await resolveStorefrontLive(host);
+
+  if (tenant.resolutionKind === "platform_root") {
+    const rootManifest = {
+      id: "/",
+      name: "FlowSyncApps",
+      short_name: "FlowSyncApps",
+      description:
+        "Aplicativo próprio (PWA), agenda online, conexão com Meta Muse e emissão de NFS-e 2027.",
+      start_url: "/?source=pwa",
+      scope: "/",
+      display: "standalone",
+      orientation: "portrait",
+      background_color: "#060B18",
+      theme_color: "#3157D5",
+      lang: "pt-BR",
+      categories: ["business", "productivity"],
+      icons: PNG_ICONS,
+    };
+
+    return new NextResponse(JSON.stringify(rootManifest, null, 2), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/manifest+json; charset=utf-8",
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  }
 
   if (!tenant.brand.pwaEnabled) {
     return NextResponse.json(
@@ -12,25 +101,20 @@ export async function GET(request: Request) {
   }
 
   const manifest = {
+    id: "/",
     name: tenant.brand.displayName,
-    short_name: tenant.brand.shortName,
+    short_name: tenant.brand.shortName.slice(0, 14),
     description: tenant.brand.description,
     start_url: "/?source=pwa",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F7F9FC",
+    background_color:
+      tenant.themePreset === "dark_luxury" ? "#0B0D12" : "#F7F9FC",
     theme_color: tenant.brand.brandPrimary,
     lang: "pt-BR",
     categories: ["business", "lifestyle"],
-    icons: [
-      {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "any maskable",
-      },
-    ],
+    icons: PNG_ICONS,
   };
 
   return new NextResponse(JSON.stringify(manifest, null, 2), {

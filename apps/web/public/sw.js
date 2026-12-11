@@ -5,8 +5,8 @@
  * - NEVER intercept /_next/* JS/CSS bundles (Next.js manages immutable hashes natively;
  *   intercepting /_next/static causes stale-chunk hydration errors).
  */
-const STATIC_CACHE = "flowsync-static-v2";
-const STATIC_ASSETS = ["/icon.svg"];
+const STATIC_CACHE = "flowsync-static-v3";
+const STATIC_ASSETS = ["/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -43,6 +43,20 @@ export async function generateMetadata({
   return {
     title,
     description,
+    manifest: tenant.brand.pwaEnabled
+      ? `/manifest.webmanifest?slug=${encodeURIComponent(tenant.slug)}`
+      : undefined,
+    appleWebApp: tenant.brand.pwaEnabled
+      ? {
+          capable: true,
+          statusBarStyle: "default",
+          title: tenant.brand.shortName,
+        }
+      : undefined,
+    icons: {
+      icon: "/icon-192.png",
+      apple: "/icon-192.png",
+    },
     alternates: {
       canonical: canonicalUrl,
     },
