@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type {
   BookingRecord,
+  FeaturedTier,
   PaymentHandoff,
   PaymentMethodPreference,
   Professional,
   ServiceItem,
+  ServiceMode,
   StorefrontThemePreset,
   TimeSlot,
 } from "@flowsync/shared-types";
@@ -37,6 +39,14 @@ interface BookingAppShellProps {
   shortName: string;
   description: string;
   address: string;
+  phone?: string;
+  neighborhood?: string | null;
+  serviceNeighborhoods?: string[];
+  serviceMode?: ServiceMode;
+  featuredTier?: FeaturedTier;
+  indicationsCount?: number;
+  ratingAvg?: number;
+  highlightQuote?: string | null;
   openingHours: string[];
   brandPrimary: string;
   themePreset: StorefrontThemePreset;
@@ -210,6 +220,83 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const [latestReceipt, setLatestReceipt] =
     useState<SavedBookingReceipt | null>(null);
   const [savedBookings, setSavedBookings] = useState<SavedBookingReceipt[]>([]);
+
+  // Indica+ Neighbor Indication & Quick WhatsApp Quote state
+  const [indCount, setIndCount] = useState(props.indicationsCount ?? 0);
+  const [indRatingAvg, setIndRatingAvg] = useState(props.ratingAvg ?? 0);
+  const [indHighlightQuote, setIndHighlightQuote] = useState(
+    props.highlightQuote ?? null,
+  );
+  const [showIndicateModal, setShowIndicateModal] = useState(false);
+  const [indName, setIndName] = useState("");
+  const [indNeighborhood, setIndNeighborhood] = useState("");
+  const [indStars, setIndStars] = useState(5);
+  const [indComment, setIndComment] = useState("");
+  const [indSending, setIndSending] = useState(false);
+  const [indMsg, setIndMsg] = useState<string | null>(null);
+
+  const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteDetails, setQuoteDetails] = useState("");
+
+  const whatsappDigits = useMemo(() => {
+    const digits = (props.phone ?? "").replace(/\D/g, "");
+    if (!digits) return "";
+    return digits.startsWith("55") ? digits : `55${digits}`;
+  }, [props.phone]);
+
+  const canQuickQuote =
+    Boolean(whatsappDigits) &&
+    (props.serviceMode === "quote" || props.serviceMode === "both");
+
+  async function handleSubmitStorefrontIndication(e: React.FormEvent) {
+    e.preventDefault();
+    if (!indName.trim()) return;
+    setIndSending(true);
+    setIndMsg(null);
+    try {
+      const res = await platformApi.addBusinessIndication(props.slug, {
+        author_name: indName.trim(),
+        author_neighborhood: indNeighborhood.trim() || null,
+        rating: indStars,
+        comment: indComment.trim() || null,
+      });
+      setIndCount(res.indications_count);
+      setIndRatingAvg(res.rating_avg);
+      setIndHighlightQuote(res.highlight_quote);
+      setIndMsg("Indicação salva! Obrigado por recomendar.");
+      setTimeout(() => {
+        setShowIndicateModal(false);
+        setIndName("");
+        setIndNeighborhood("");
+        setIndStars(5);
+        setIndComment("");
+        setIndMsg(null);
+      }, 1100);
+    } catch (err) {
+      setIndMsg(
+        err instanceof Error ? err.message : "Não foi possível enviar agora.",
+      );
+    } finally {
+      setIndSending(false);
+    }
+  }
+
+  function handleSendStorefrontQuote(e: React.FormEvent) {
+    e.preventDefault();
+    if (!whatsappDigits) return;
+    void platformApi.recordWhatsappContactClick(props.slug).catch(() => {});
+    const extra = quoteDetails.trim()
+      ? `\n\nServiço desejado: ${quoteDetails.trim()}`
+      : "";
+    const text = `Olá, ${props.displayName}! Encontrei seu perfil no FlowSyncApps e gostaria de pedir um orçamento.${extra}`;
+    window.open(
+      `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    setShowQuoteModal(false);
+    setQuoteDetails("");
+  }
 
   const categories = useMemo(() => {
     const set = new Set<string>(["Todos"]);
@@ -584,6 +671,60 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 gap: "16px",
               }}
             >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                {props.featuredTier === "featured" ? (
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      padding: "4px 9px",
+                      borderRadius: "999px",
+                      backgroundColor: "rgba(245, 158, 11, 0.16)",
+                      color: "#D97706",
+                    }}
+                  >
+                    ★ DESTAQUE NO BAIRRO
+                  </span>
+                ) : props.featuredTier === "indicated" ? (
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      letterSpacing: "0.06em",
+                      padding: "4px 9px",
+                      borderRadius: "999px",
+                      backgroundColor: "rgba(34, 197, 94, 0.16)",
+                      color: "#16A34A",
+                    }}
+                  >
+                    ✓ INDICADO NO BAIRRO
+                  </span>
+                ) : null}
+
+                {indCount > 0 ? (
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#EAB308" }}>
+                    ★ {(indRatingAvg || 5).toFixed(1)}{" "}
+                    <span style={{ color: palette.inkMuted, fontWeight: 500 }}>
+                      ({indCount} {indCount === 1 ? "indicação" : "indicações"})
+                    </span>
+                  </span>
+                ) : null}
+
+                <Link
+                  href="/profissionais"
+                  style={{
+                    marginLeft: "auto",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    color: palette.inkMuted,
+                    textDecoration: "none",
+                  }}
+                >
+                  🗺️ Ver no Mapa
+                </Link>
+              </div>
+
               <h2
                 style={{
                   margin: 0,
@@ -594,16 +735,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   maxWidth: "22ch",
                 }}
               >
-                {isPetStore
-                  ? "Reserve o banho e tosa do seu pet em menos de 1 minuto."
-                  : props.serviceModes?.includes("domicilio") &&
-                      !props.serviceModes?.includes("online")
-                    ? "Agende seu atendimento em domicílio em menos de 1 minuto."
-                    : props.businessCategory === "ProfessionalService"
-                      ? "Agende seu atendimento em menos de 1 minuto."
-                      : isLiberalPro
-                        ? "Agende sua consulta presencial ou online em menos de 1 minuto."
-                        : "Reserve seu próximo horário em menos de 1 minuto."}
+                {props.serviceMode === "quote"
+                  ? "Peça seu orçamento rápido direto pelo WhatsApp."
+                  : isPetStore
+                    ? "Reserve o banho e tosa do seu pet em menos de 1 minuto."
+                    : props.serviceModes?.includes("domicilio") &&
+                        !props.serviceModes?.includes("online")
+                      ? "Agende seu atendimento em domicílio em menos de 1 minuto."
+                      : props.businessCategory === "ProfessionalService"
+                        ? "Agende seu atendimento em menos de 1 minuto."
+                        : isLiberalPro
+                          ? "Agende sua consulta presencial ou online em menos de 1 minuto."
+                          : "Reserve seu próximo horário em menos de 1 minuto."}
               </h2>
               <p
                 style={{
@@ -617,40 +760,103 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 {props.description} Atendimento: {formatOpeningHoursPtBr(props.openingHours)}.
               </p>
 
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", paddingTop: "4px" }}>
-                <button
-                  type="button"
-                  data-agent-action="start-booking"
-                  onClick={() => setActiveTab("book")}
+              {indHighlightQuote ? (
+                <div
                   style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                    flex: "1 1 170px",
-                    padding: "13px 20px",
+                    padding: "10px 14px",
                     borderRadius: "10px",
-                    border: "none",
-                    backgroundColor: palette.accent,
-                    color: palette.accentText,
-                    fontSize: "14px",
-                    fontWeight: 700,
-                    cursor: "pointer",
+                    borderLeft: `3px solid ${palette.accent}`,
+                    backgroundColor: palette.surfaceAlt,
+                    fontSize: "13px",
+                    fontStyle: "italic",
+                    color: palette.ink,
                   }}
                 >
-                  <IconCalendar size={17} color={palette.accentText} />
-                  Agendar Agora
-                </button>
+                  &ldquo;{indHighlightQuote}&rdquo;
+                </div>
+              ) : null}
+
+              {(props.serviceNeighborhoods?.length ?? 0) > 0 ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", fontSize: "12px", color: palette.inkMuted }}>
+                  <strong style={{ color: palette.ink }}>Bairros atendidos:</strong>
+                  {props.serviceNeighborhoods!.map((nb) => (
+                    <span
+                      key={nb}
+                      style={{
+                        padding: "3px 9px",
+                        borderRadius: "999px",
+                        border: `1px solid ${palette.border}`,
+                        backgroundColor: palette.surfaceAlt,
+                      }}
+                    >
+                      {nb}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", paddingTop: "4px" }}>
+                {canQuickQuote ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowQuoteModal(true)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      flex: "1 1 180px",
+                      padding: "13px 20px",
+                      borderRadius: "10px",
+                      border: "none",
+                      backgroundColor: "#22C55E",
+                      color: "#06120A",
+                      fontSize: "14px",
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    💬 Pedir Orçamento no WhatsApp
+                  </button>
+                ) : null}
+                {props.serviceMode !== "quote" ? (
+                  <button
+                    type="button"
+                    data-agent-action="start-booking"
+                    onClick={() => setActiveTab("book")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "8px",
+                      flex: "1 1 170px",
+                      padding: "13px 20px",
+                      borderRadius: "10px",
+                      border: "none",
+                      backgroundColor: palette.accent,
+                      color: palette.accentText,
+                      fontSize: "14px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <IconCalendar size={17} color={palette.accentText} />
+                    Agendar Agora
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => setActiveTab("services")}
+                  onClick={() => {
+                    setShowIndicateModal(true);
+                    setIndMsg(null);
+                  }}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: "8px",
-                    flex: "1 1 170px",
-                    padding: "13px 18px",
+                    gap: "6px",
+                    flex: "0 1 auto",
+                    padding: "13px 16px",
                     borderRadius: "10px",
                     border: `1px solid ${palette.border}`,
                     backgroundColor: "transparent",
@@ -660,9 +866,214 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     cursor: "pointer",
                   }}
                 >
-                  Ver Todos os Serviços
+                  👍 Indicar
                 </button>
               </div>
+
+              {/* Modals for Indicar & Quick WhatsApp Quote */}
+              {showIndicateModal ? (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    zIndex: 1000,
+                    backgroundColor: "rgba(0, 0, 0, 0.72)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "16px",
+                  }}
+                  onClick={() => setShowIndicateModal(false)}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      width: "100%",
+                      maxWidth: "420px",
+                      borderRadius: "18px",
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${palette.border}`,
+                      padding: "20px",
+                      color: palette.ink,
+                      display: "grid",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <strong style={{ fontSize: "17px" }}>👍 Indicar {props.displayName}</strong>
+                      <button
+                        type="button"
+                        onClick={() => setShowIndicateModal(false)}
+                        style={{ background: "transparent", border: "none", color: palette.inkMuted, fontSize: "18px", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <form onSubmit={handleSubmitStorefrontIndication} style={{ display: "grid", gap: "10px" }}>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setIndStars(s)}
+                            style={{
+                              fontSize: "22px",
+                              background: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              color: s <= indStars ? "#EAB308" : palette.border,
+                            }}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        value={indName}
+                        onChange={(e) => setIndName(e.target.value)}
+                        placeholder="Seu nome"
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          border: `1px solid ${palette.border}`,
+                          backgroundColor: palette.surfaceAlt,
+                          color: palette.ink,
+                          fontSize: "14px",
+                        }}
+                      />
+                      <input
+                        type="text"
+                        value={indNeighborhood}
+                        onChange={(e) => setIndNeighborhood(e.target.value)}
+                        placeholder="Seu bairro (opcional)"
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          border: `1px solid ${palette.border}`,
+                          backgroundColor: palette.surfaceAlt,
+                          color: palette.ink,
+                          fontSize: "14px",
+                        }}
+                      />
+                      <textarea
+                        rows={2}
+                        value={indComment}
+                        onChange={(e) => setIndComment(e.target.value)}
+                        placeholder="Conte em 1 frase como foi o atendimento..."
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          border: `1px solid ${palette.border}`,
+                          backgroundColor: palette.surfaceAlt,
+                          color: palette.ink,
+                          fontSize: "14px",
+                          resize: "none",
+                        }}
+                      />
+                      {indMsg ? (
+                        <div style={{ fontSize: "13px", color: "#16A34A", fontWeight: 600 }}>{indMsg}</div>
+                      ) : null}
+                      <button
+                        type="submit"
+                        disabled={indSending}
+                        style={{
+                          padding: "11px",
+                          borderRadius: "9px",
+                          border: "none",
+                          backgroundColor: "#22C55E",
+                          color: "#06120A",
+                          fontWeight: 800,
+                          fontSize: "14px",
+                          cursor: indSending ? "wait" : "pointer",
+                        }}
+                      >
+                        {indSending ? "Enviando..." : "Confirmar Indicação"}
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              ) : null}
+
+              {showQuoteModal ? (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  style={{
+                    position: "fixed",
+                    inset: 0,
+                    zIndex: 1000,
+                    backgroundColor: "rgba(0, 0, 0, 0.72)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "16px",
+                  }}
+                  onClick={() => setShowQuoteModal(false)}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      width: "100%",
+                      maxWidth: "420px",
+                      borderRadius: "18px",
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${palette.border}`,
+                      padding: "20px",
+                      color: palette.ink,
+                      display: "grid",
+                      gap: "12px",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <strong style={{ fontSize: "17px" }}>💬 Orçamento no WhatsApp</strong>
+                      <button
+                        type="button"
+                        onClick={() => setShowQuoteModal(false)}
+                        style={{ background: "transparent", border: "none", color: palette.inkMuted, fontSize: "18px", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <form onSubmit={handleSendStorefrontQuote} style={{ display: "grid", gap: "10px" }}>
+                      <textarea
+                        rows={3}
+                        value={quoteDetails}
+                        onChange={(e) => setQuoteDetails(e.target.value)}
+                        placeholder="Descreva o que você precisa (ex.: modelo do aparelho, bairro, urgência)..."
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          border: `1px solid ${palette.border}`,
+                          backgroundColor: palette.surfaceAlt,
+                          color: palette.ink,
+                          fontSize: "14px",
+                          resize: "none",
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        style={{
+                          padding: "11px",
+                          borderRadius: "9px",
+                          border: "none",
+                          backgroundColor: "#22C55E",
+                          color: "#06120A",
+                          fontWeight: 800,
+                          fontSize: "14px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Abrir WhatsApp agora
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              ) : null}
             </section>
 
             {/* Specialists Strip (Image #1 inspiration) */}

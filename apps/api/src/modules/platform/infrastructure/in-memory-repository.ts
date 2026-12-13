@@ -2,7 +2,9 @@ import crypto from "node:crypto";
 import type {
   AddDomainRequest,
   AuditLogEntry,
+  BusinessIndication,
   BusinessProfile,
+  CreateBusinessIndicationRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -61,6 +63,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
   private readonly members = new Map<string, MemberRecord>();
   private readonly domains = new Map<string, OrganizationDomain>();
   private readonly domainsByName = new Map<string, string>();
+  private readonly indications = new Map<string, BusinessIndication[]>();
   private readonly auditLogs: AuditLogEntry[] = [];
 
   constructor(options?: { baseDomain?: string; seedDemo?: boolean }) {
@@ -109,8 +112,19 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       email: "contato@barberflow.local",
       phone: "+55 85 99999-0000",
       address_line: "Av. Santos Dumont, 1200",
+      neighborhood: "Aldeota",
+      service_neighborhoods: ["Aldeota", "Meireles", "Dionísio Torres"],
       city: "Fortaleza",
       state: "CE",
+      latitude: -3.7327,
+      longitude: -38.5067,
+      service_mode: "booking",
+      featured_tier: "featured",
+      indications_count: 42,
+      rating_avg: 4.9,
+      reviews_count: 42,
+      highlight_quote: "Corte impecável, pontualidade e agendamento pelo celular em segundos.",
+      whatsapp_clicks_count: 87,
       website_url: null,
       logo_url: null,
       public_status: true,
@@ -181,8 +195,19 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       email: "contato@petcare.local",
       phone: "+55 85 98888-1122",
       address_line: "Rua Monsenhor Tabosa, 840",
+      neighborhood: "Meireles",
+      service_neighborhoods: ["Meireles", "Praia de Iracema", "Aldeota"],
       city: "Fortaleza",
       state: "CE",
+      latitude: -3.7261,
+      longitude: -38.4975,
+      service_mode: "booking",
+      featured_tier: "indicated",
+      indications_count: 28,
+      rating_avg: 4.8,
+      reviews_count: 28,
+      highlight_quote: "Cuidado carinhoso com meu pet, saiu cheiroso e super tranquilo!",
+      whatsapp_clicks_count: 54,
       website_url: null,
       logo_url: null,
       public_status: true,
@@ -300,10 +325,21 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       description: `Agende online em ${input.name.trim()} pelo app PWA ou pelo seu agente de IA.`,
       business_category: input.business_category,
       email: null,
-      phone: null,
+      phone: input.phone ?? null,
       address_line: null,
-      city: null,
-      state: null,
+      neighborhood: input.neighborhood ?? null,
+      service_neighborhoods: input.neighborhood ? [input.neighborhood] : [],
+      city: input.city ?? null,
+      state: input.state ?? null,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
+      service_mode: input.service_mode ?? "both",
+      featured_tier: "free",
+      indications_count: 0,
+      rating_avg: 0,
+      reviews_count: 0,
+      highlight_quote: null,
+      whatsapp_clicks_count: 0,
       website_url: null,
       logo_url: null,
       public_status: true,
@@ -660,6 +696,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
 
   async listPublicDirectory(filters?: {
     city?: string;
+    neighborhood?: string;
     category?: string;
     q?: string;
     limit?: number;
@@ -672,9 +709,13 @@ export class InMemoryPlatformRepository implements PlatformRepository {
         .trim();
 
     const cityFilter = norm(filters?.city);
+    const neighborhoodFilter = norm(filters?.neighborhood);
     const categoryFilter = norm(filters?.category);
     const queryFilter = norm(filters?.q);
     const limit = Math.min(Math.max(filters?.limit ?? 60, 1), 100);
+
+    const tierRank = (tier?: string) =>
+      tier === "featured" ? 0 : tier === "indicated" ? 1 : 2;
 
     const results: PublicStorefrontPayload[] = [];
     for (const org of this.orgs.values()) {
@@ -682,21 +723,125 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       if (!sf) continue;
 
       if (cityFilter && !norm(sf.city).includes(cityFilter)) continue;
+      if (neighborhoodFilter) {
+        const areaText = norm(
+          `${sf.neighborhood ?? ""} ${(sf.service_neighborhoods ?? []).join(" ")} ${sf.address_line ?? ""}`,
+        );
+        if (!areaText.includes(neighborhoodFilter)) continue;
+      }
       if (categoryFilter && norm(sf.business_category) !== categoryFilter) {
         continue;
       }
       if (queryFilter) {
         const haystack = norm(
-          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.address_line ?? ""}`,
+          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.neighborhood ?? ""} ${(sf.service_neighborhoods ?? []).join(" ")} ${sf.address_line ?? ""}`,
         );
         if (!haystack.includes(queryFilter)) continue;
       }
 
       results.push(sf);
-      if (results.length >= limit) break;
     }
 
-    return results;
+    results.sort((a, b) => {
+      const tDiff = tierRank(a.featured_tier) - tierRank(b.featured_tier);
+      if (tDiff !== 0) return tDiff;
+      const iDiff = (b.indications_count ?? 0) - (a.indications_count ?? 0);
+      if (iDiff !== 0) return iDiff;
+      return (b.rating_avg ?? 0) - (a.rating_avg ?? 0);
+    });
+
+    return results.slice(0, limit);
+  }
+
+  async listBusinessIndications(
+    slug: string,
+    limit = 10,
+  ): Promise<BusinessIndication[]> {
+    const orgId = this.orgsBySlug.get(slug.trim().toLowerCase());
+    if (!orgId) return [];
+    const list = this.indications.get(orgId) ?? [];
+    return list.slice(0, limit);
+  }
+
+  async addBusinessIndication(
+    slug: string,
+    input: CreateBusinessIndicationRequest,
+  ): Promise<{
+    indication: BusinessIndication;
+    indications_count: number;
+    rating_avg: number;
+    reviews_count: number;
+    highlight_quote: string | null;
+  }> {
+    const orgId = this.orgsBySlug.get(slug.trim().toLowerCase());
+    if (!orgId) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+    const profile = this.profiles.get(orgId);
+    if (!profile || !profile.public_status) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
+    }
+
+    const indication: BusinessIndication = {
+      id: crypto.randomUUID(),
+      organization_id: orgId,
+      author_name: input.author_name.trim(),
+      author_neighborhood: input.author_neighborhood?.trim() || null,
+      rating: input.rating,
+      comment: input.comment?.trim() || null,
+      created_at: new Date().toISOString(),
+    };
+
+    const existingList = this.indications.get(orgId) ?? [];
+    existingList.unshift(indication);
+    this.indications.set(orgId, existingList);
+
+    const prevCount = profile.reviews_count ?? 0;
+    const prevAvg = profile.rating_avg ?? 0;
+    const newReviewsCount = prevCount + 1;
+    const newRatingAvg = Number(
+      ((prevAvg * prevCount + input.rating) / newReviewsCount).toFixed(2),
+    );
+    const newIndicationsCount = (profile.indications_count ?? 0) + 1;
+    const newQuote =
+      indication.comment && indication.comment.length >= 6
+        ? indication.comment
+        : profile.highlight_quote ?? null;
+
+    this.profiles.set(orgId, {
+      ...profile,
+      indications_count: newIndicationsCount,
+      reviews_count: newReviewsCount,
+      rating_avg: newRatingAvg,
+      highlight_quote: newQuote,
+    });
+
+    return {
+      indication,
+      indications_count: newIndicationsCount,
+      rating_avg: newRatingAvg,
+      reviews_count: newReviewsCount,
+      highlight_quote: newQuote,
+    };
+  }
+
+  async recordWhatsappContactClick(
+    slug: string,
+  ): Promise<{ whatsapp_clicks_count: number }> {
+    const orgId = this.orgsBySlug.get(slug.trim().toLowerCase());
+    if (!orgId) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+    const profile = this.profiles.get(orgId);
+    if (!profile || !profile.public_status) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
+    }
+    const nextCount = (profile.whatsapp_clicks_count ?? 0) + 1;
+    this.profiles.set(orgId, {
+      ...profile,
+      whatsapp_clicks_count: nextCount,
+    });
+    return { whatsapp_clicks_count: nextCount };
   }
 
   async appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry> {
@@ -751,8 +896,19 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       business_category: profile.business_category,
       phone: profile.phone,
       address_line: profile.address_line,
+      neighborhood: profile.neighborhood ?? null,
+      service_neighborhoods: profile.service_neighborhoods ?? [],
       city: profile.city,
       state: profile.state,
+      latitude: profile.latitude ?? null,
+      longitude: profile.longitude ?? null,
+      service_mode: profile.service_mode ?? "both",
+      featured_tier: profile.featured_tier ?? "free",
+      indications_count: profile.indications_count ?? 0,
+      rating_avg: profile.rating_avg ?? 0,
+      reviews_count: profile.reviews_count ?? 0,
+      highlight_quote: profile.highlight_quote ?? null,
+      whatsapp_clicks_count: profile.whatsapp_clicks_count ?? 0,
       website_url: profile.website_url,
       logo_url: profile.logo_url,
       timezone: org.timezone,

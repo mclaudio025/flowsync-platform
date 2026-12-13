@@ -194,8 +194,10 @@ export function FlowSyncLanding({
           </Link>
 
           <nav className="fs-nav-links" aria-label="Seções principais">
+            <Link href="/profissionais" style={{ color: "#4ADE80", fontWeight: 700 }}>
+              🗺️ Mapa de Profissionais
+            </Link>
             <a href="#como-funciona">Como funciona</a>
-            <a href="#porque-proprio">Sem concorrentes</a>
             <a href="#planos">Planos</a>
           </nav>
 
@@ -964,8 +966,8 @@ export function FlowSyncLanding({
             <Link href="/demo/petshop" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Demo Pet Shop
             </Link>
-            <Link href="/profissionais" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Diretório Público
+            <Link href="/profissionais" style={{ color: "#4ADE80", textDecoration: "none", fontWeight: 600 }}>
+              Mapa de Profissionais
             </Link>
             <Link href="/admin" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Painel Admin

@@ -18,12 +18,14 @@ import type {
   OrganizationMember,
   Professional,
   ServiceItem,
+  ServiceMode,
   StorefrontThemePreset,
   TaxRegime,
 } from "@flowsync/shared-types";
 import { Button, EmptyState, StatusBadge } from "@flowsync/design-system";
 import { CalendarBoard } from "@/components/admin/CalendarBoard";
 import "@/components/admin/admin.css";
+import { LocationPinPicker } from "@/components/directory/LocationPinPicker";
 import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
 import {
   IconCalendar,
@@ -110,13 +112,18 @@ const ONBOARDING_TEMPLATES: Array<{
 }> = [
   { key: "barbearia", label: "Barbearia", category: "HairSalon", placeholder: "Ex.: Barbearia Ouro" },
   { key: "petshop", label: "Pet Shop / Banho & Tosa", category: "PetStore", placeholder: "Ex.: PetCare Banho & Tosa" },
-  { key: "salao", label: "Salão de Beleza", category: "HairSalon", placeholder: "Ex.: Studio Ana Cabelos" },
-  { key: "manicure", label: "Manicure / Estética", category: "BeautySalon", placeholder: "Ex.: Studio Nails Julia" },
+  { key: "salao", label: "Cabeleireiro / Salão", category: "HairSalon", placeholder: "Ex.: Studio Ana Cabelos" },
+  { key: "eletronica", label: "Eletrônica / Assistência", category: "ElectronicsRepair", placeholder: "Ex.: Eletrônica Central" },
+  { key: "pedreiro", label: "Pedreiro / Reformas", category: "HomeAndConstructionBusiness", placeholder: "Ex.: José Pedreiro & Reformas" },
+  { key: "marceneiro", label: "Marceneiro / Móveis", category: "HomeAndConstructionBusiness", placeholder: "Ex.: Marcenaria Silva" },
   { key: "diarista", label: "Diarista / Faxina", category: "ProfessionalService", placeholder: "Ex.: Maria Lima Diarista" },
   { key: "eletricista", label: "Eletricista / Técnico", category: "ProfessionalService", placeholder: "Ex.: Carlos Eletricista" },
+  { key: "ar_condicionado", label: "Ar-Condicionado", category: "HVACBusiness", placeholder: "Ex.: FrioTech Climatização" },
+  { key: "pintor", label: "Pintor Residencial", category: "HousePainter", placeholder: "Ex.: Pinturas do Paulo" },
+  { key: "manicure", label: "Manicure / Estética", category: "BeautySalon", placeholder: "Ex.: Studio Nails Julia" },
   { key: "psicologo", label: "Psicólogo / Saúde", category: "MedicalBusiness", placeholder: "Ex.: Dra. Camila Psicologia" },
   { key: "advogado", label: "Advogado / Consultoria", category: "LegalService", placeholder: "Ex.: Dr. Marcos Advocacia" },
-  { key: "autonomo", label: "Outro Autônomo", category: "ProfessionalService", placeholder: "Ex.: Serviços do João" },
+  { key: "autonomo", label: "Outro Profissional", category: "ProfessionalService", placeholder: "Ex.: Serviços do João" },
 ];
 
 export function AdminConsole({
@@ -200,8 +207,13 @@ export function AdminConsole({
   const [category, setCategory] = useState("HairSalon");
   const [phone, setPhone] = useState("");
   const [addressLine, setAddressLine] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [serviceNeighborhoodsText, setServiceNeighborhoodsText] = useState("");
   const [city, setCity] = useState("");
   const [stateCode, setStateCode] = useState("");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [serviceMode, setServiceMode] = useState<ServiceMode>("both");
   const [publicStatus, setPublicStatus] = useState(true);
 
   const [brandPrimary, setBrandPrimary] = useState("#C99746");
@@ -232,8 +244,15 @@ export function AdminConsole({
     setCategory(org.profile.business_category);
     setPhone(org.profile.phone ?? "");
     setAddressLine(org.profile.address_line ?? "");
+    setNeighborhood(org.profile.neighborhood ?? "");
+    setServiceNeighborhoodsText(
+      (org.profile.service_neighborhoods ?? []).join(", "),
+    );
     setCity(org.profile.city ?? "");
     setStateCode(org.profile.state ?? "");
+    setLatitude(org.profile.latitude ?? null);
+    setLongitude(org.profile.longitude ?? null);
+    setServiceMode(org.profile.service_mode ?? "both");
     setPublicStatus(org.profile.public_status);
     setBrandPrimary(org.settings.brand_primary);
     setBrandSecondary(org.settings.brand_secondary);
@@ -522,6 +541,10 @@ export function AdminConsole({
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !activeOrg) return;
+    const parsedNeighborhoods = serviceNeighborhoodsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
     try {
       await platformApi.updateProfile(token, activeOrg.id, {
         display_name: displayName,
@@ -529,12 +552,17 @@ export function AdminConsole({
         business_category: category,
         phone: phone || null,
         address_line: addressLine || null,
+        neighborhood: neighborhood || null,
+        service_neighborhoods: parsedNeighborhoods,
         city: city || null,
         state: stateCode || null,
+        latitude,
+        longitude,
+        service_mode: serviceMode,
         public_status: publicStatus,
       });
       await loadSession(token);
-      showMessage("success", "Perfil comercial salvo.");
+      showMessage("success", "Perfil comercial e posição no mapa salvos!");
     } catch (err) {
       showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar.");
     }
@@ -1979,9 +2007,101 @@ export function AdminConsole({
               {/* PROFILE & MUSE SECTION */}
               {activeSection === "profile" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  {/* Indica+ Inspired Map Visibility & Social Proof Summary */}
+                  <section
+                    style={{
+                      ...cardStyle,
+                      background: "linear-gradient(135deg, #0F172A, #162133)",
+                      color: "#FFFFFF",
+                      border: "1px solid rgba(34, 197, 94, 0.3)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "12px",
+                        flexWrap: "wrap",
+                        marginBottom: "14px",
+                      }}
+                    >
+                      <div>
+                        <span
+                          style={{
+                            fontSize: "11px",
+                            fontWeight: 800,
+                            letterSpacing: "0.08em",
+                            color: "#4ADE80",
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          VISIBILIDADE NO MAPA & INDICAÇÕES
+                        </span>
+                        <h2 style={{ margin: "4px 0 0", fontSize: "19px", fontWeight: 700, color: "#FFFFFF" }}>
+                          Desempenho de {activeOrg.profile.display_name} no Bairro
+                        </h2>
+                      </div>
+                      <Link
+                        href="/profissionais"
+                        target="_blank"
+                        style={{
+                          padding: "8px 14px",
+                          borderRadius: "9px",
+                          backgroundColor: "#22C55E",
+                          color: "#06120A",
+                          fontWeight: 800,
+                          fontSize: "13px",
+                          textDecoration: "none",
+                        }}
+                      >
+                        🗺️ Ver no Mapa ao Vivo
+                      </Link>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                        gap: "12px",
+                      }}
+                    >
+                      <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
+                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Indicações de vizinhos</div>
+                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#4ADE80" }}>
+                          {activeOrg.profile.indications_count ?? 0}
+                        </div>
+                      </div>
+                      <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
+                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Nota média</div>
+                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#FBBF24" }}>
+                          {(activeOrg.profile.rating_avg ?? 0) > 0
+                            ? `★ ${(activeOrg.profile.rating_avg ?? 0).toFixed(1)}`
+                            : "Sem nota"}
+                        </div>
+                      </div>
+                      <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
+                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Cliques no WhatsApp</div>
+                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#38BDF8" }}>
+                          {activeOrg.profile.whatsapp_clicks_count ?? 0}
+                        </div>
+                      </div>
+                      <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
+                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Selo no Mapa</div>
+                        <div style={{ fontSize: "15px", fontWeight: 800, marginTop: "4px", color: activeOrg.profile.featured_tier === "featured" ? "#FBBF24" : activeOrg.profile.featured_tier === "indicated" ? "#4ADE80" : "#CBD5E1" }}>
+                          {activeOrg.profile.featured_tier === "featured"
+                            ? "★ DESTAQUE"
+                            : activeOrg.profile.featured_tier === "indicated"
+                              ? "✓ INDICADO"
+                              : "Vitrine Padrão"}
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
                   <section style={cardStyle}>
                     <h2 style={{ margin: "0 0 16px", fontSize: "20px", fontWeight: 700 }}>
-                      Perfil Público & Descoberta Meta Muse
+                      Perfil Público, Mapa & Descoberta Meta Muse
                     </h2>
                     <form
                       onSubmit={handleSaveProfile}
@@ -1992,29 +2112,50 @@ export function AdminConsole({
                         <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
                       </label>
                       <label style={labelStyle}>
-                        Tipo de Negócio
+                        Tipo de Negócio / Profissão
                         <select
                           value={category}
                           onChange={(e) => setCategory(e.target.value)}
                           disabled={!isOrgAdmin}
                           style={inputStyle}
                         >
+                          <option value="ElectronicsRepair">Eletrônica / Assistência Técnica</option>
+                          <option value="HairSalon">Barbearia / Cabeleireiro / Salão</option>
+                          <option value="HomeAndConstructionBusiness">Pedreiro / Marceneiro / Reformas</option>
                           <option value="ProfessionalService">Diarista / Eletricista / Técnico / Autônomo</option>
-                          <option value="HairSalon">Barbearia / Salão de Beleza</option>
-                          <option value="BeautySalon">Manicure / Estética</option>
+                          <option value="HVACBusiness">Ar-Condicionado / Refrigeração</option>
+                          <option value="HousePainter">Pintor Residencial / Comercial</option>
                           <option value="PetStore">Pet Shop / Banho & Tosa</option>
+                          <option value="BeautySalon">Manicure / Estética</option>
                           <option value="MedicalBusiness">Psicólogo / Saúde / Clínica</option>
                           <option value="LegalService">Advogado / Consultoria</option>
                           <option value="LocalBusiness">Outro Negócio Local</option>
                         </select>
                       </label>
                       <label style={labelStyle}>
-                        Telefone / WhatsApp
-                        <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                        Como clientes contratam você?
+                        <select
+                          value={serviceMode}
+                          onChange={(e) => setServiceMode(e.target.value as ServiceMode)}
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="both">Agendamento + Orçamento no WhatsApp</option>
+                          <option value="booking">Somente Agendamento de Horário</option>
+                          <option value="quote">Somente Orçamento Rápido no WhatsApp</option>
+                        </select>
                       </label>
                       <label style={labelStyle}>
-                        Endereço e Bairro
-                        <input type="text" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: Rua das Flores, 120 - Aldeota" style={inputStyle} />
+                        Telefone / WhatsApp
+                        <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: (85) 99999-0000" style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Bairro Principal
+                        <input type="text" value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: Aldeota" style={inputStyle} />
+                      </label>
+                      <label style={labelStyle}>
+                        Endereço (Rua e Número)
+                        <input type="text" value={addressLine} onChange={(e) => setAddressLine(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: Rua das Flores, 120" style={inputStyle} />
                       </label>
                       <label style={labelStyle}>
                         Cidade
@@ -2025,17 +2166,41 @@ export function AdminConsole({
                         <input type="text" value={stateCode} onChange={(e) => setStateCode(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: CE" style={inputStyle} />
                       </label>
                       <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
-                        Descrição Pública (incluir bairro e especialidades ajuda o Meta Muse a encontrar você)
+                        Bairros que você atende (separe por vírgula — ótimo para quem atende em domicílio)
+                        <input
+                          type="text"
+                          value={serviceNeighborhoodsText}
+                          onChange={(e) => setServiceNeighborhoodsText(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="Ex.: Aldeota, Meireles, Cocó, Dionísio Torres"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <LocationPinPicker
+                          latitude={latitude}
+                          longitude={longitude}
+                          addressQuery={[addressLine, neighborhood, city, stateCode]
+                            .filter(Boolean)
+                            .join(", ")}
+                          onChange={({ latitude: lat, longitude: lng }) => {
+                            setLatitude(lat);
+                            setLongitude(lng);
+                          }}
+                        />
+                      </div>
+                      <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+                        Descrição Pública (incluir bairro e especialidades ajuda no Mapa, Google e Meta Muse)
                         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!isOrgAdmin} style={{ ...inputStyle, fontFamily: "inherit" }} />
                       </label>
                       <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: 600 }}>
                         <input type="checkbox" checked={publicStatus} onChange={(e) => setPublicStatus(e.target.checked)} disabled={!isOrgAdmin} />
-                        Página pública visível no Diretório FlowSyncApps, Google e Meta Muse
+                        Estabelecimento visível no Mapa FlowSyncApps, Google e Meta Muse
                       </label>
                       {isOrgAdmin ? (
                         <div style={{ gridColumn: "1 / -1" }}>
                           <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
-                            Salvar Perfil
+                            Salvar Perfil e Posição no Mapa
                           </Button>
                         </div>
                       ) : null}

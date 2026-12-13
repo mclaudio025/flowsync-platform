@@ -306,6 +306,55 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     expect(seededCat.professionals.length).toBe(1);
     expect(seededOrgId).toBeTruthy();
 
+    // MAP GEO + NEIGHBORHOOD + INDICATIONS + WHATSAPP CONTACT CLICK
+    const geoUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/organizations/${seededOrgId}/profile`,
+      headers: { authorization: `Bearer ${ownerA.token}` },
+      payload: {
+        neighborhood: "Meireles",
+        service_neighborhoods: ["Meireles", "Aldeota"],
+        latitude: -3.729,
+        longitude: -38.498,
+        service_mode: "both",
+      },
+    });
+    expect(geoUpdate.statusCode).toBe(200);
+    expect(geoUpdate.json().data.profile.neighborhood).toBe("Meireles");
+    expect(geoUpdate.json().data.profile.latitude).toBe(-3.729);
+
+    const byNeighborhood = await app.inject({
+      method: "GET",
+      url: "/api/v1/public/directory?neighborhood=Aldeota",
+    });
+    expect(byNeighborhood.statusCode).toBe(200);
+    const nbSlugs = byNeighborhood
+      .json()
+      .data.businesses.map((b: { slug: string }) => b.slug);
+    expect(nbSlugs).toContain("maria-diarista-express");
+
+    const addInd = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/indications",
+      payload: {
+        author_name: "Ana Vizinha",
+        author_neighborhood: "Meireles",
+        rating: 5,
+        comment: "Limpeza impecável e pontual!",
+      },
+    });
+    expect(addInd.statusCode).toBe(201);
+    expect(addInd.json().data.indications_count).toBe(1);
+    expect(addInd.json().data.rating_avg).toBe(5);
+    expect(addInd.json().data.highlight_quote).toBe("Limpeza impecável e pontual!");
+
+    const clickRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/contact-click",
+    });
+    expect(clickRes.statusCode).toBe(200);
+    expect(clickRes.json().data.whatsapp_clicks_count).toBe(1);
+
     await app.close();
   });
 });

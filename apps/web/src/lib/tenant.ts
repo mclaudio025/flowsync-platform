@@ -1,8 +1,10 @@
 import type {
+  FeaturedTier,
   Professional,
   PublicService,
   PublicStorefrontPayload,
   ServiceItem,
+  ServiceMode,
   StorefrontThemePreset,
   WhiteLabelBrand,
 } from "@flowsync/shared-types";
@@ -14,6 +16,16 @@ export interface ResolvedTenantStorefront {
   resolutionKind: "platform_root" | "subdomain" | "custom_domain" | "invalid";
   source: "api" | "fallback";
   themePreset: StorefrontThemePreset;
+  neighborhood?: string | null;
+  serviceNeighborhoods?: string[];
+  latitude?: number | null;
+  longitude?: number | null;
+  serviceMode?: ServiceMode;
+  featuredTier?: FeaturedTier;
+  indicationsCount?: number;
+  ratingAvg?: number;
+  reviewsCount?: number;
+  highlightQuote?: string | null;
   brand: WhiteLabelBrand;
   services: PublicService[];
   catalogServices: ServiceItem[];

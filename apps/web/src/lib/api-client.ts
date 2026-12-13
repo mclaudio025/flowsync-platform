@@ -3,8 +3,10 @@ import type {
   AuditLogEntry,
   AuthUser,
   BookingRecord,
+  BusinessIndication,
   BusinessProfile,
   CreateBookingRequest,
+  CreateBusinessIndicationRequest,
   CreateCustomerRequest,
   CreateOrganizationRequest,
   CreateProfessionalRequest,
@@ -139,6 +141,32 @@ export const platformApi = {
       method: "POST",
       body: input,
     });
+  },
+
+  listBusinessIndications(slug: string, limit = 10) {
+    return apiRequest<{ indications: BusinessIndication[] }>(
+      `/api/v1/public/businesses/${encodeURIComponent(slug)}/indications?limit=${limit}`,
+    );
+  },
+
+  addBusinessIndication(slug: string, input: CreateBusinessIndicationRequest) {
+    return apiRequest<{
+      indication: BusinessIndication;
+      indications_count: number;
+      rating_avg: number;
+      reviews_count: number;
+      highlight_quote: string | null;
+    }>(`/api/v1/public/businesses/${encodeURIComponent(slug)}/indications`, {
+      method: "POST",
+      body: input,
+    });
+  },
+
+  recordWhatsappContactClick(slug: string) {
+    return apiRequest<{ whatsapp_clicks_count: number }>(
+      `/api/v1/public/businesses/${encodeURIComponent(slug)}/contact-click`,
+      { method: "POST" },
+    );
   },
 
   // Auth

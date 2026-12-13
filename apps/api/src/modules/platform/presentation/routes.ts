@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   AddDomainRequestSchema,
+  CreateBusinessIndicationRequestSchema,
   CreateOrganizationRequestSchema,
   InviteMemberRequestSchema,
   LoginRequestSchema,
@@ -326,9 +327,18 @@ export async function registerPlatformRoutes(
         try {
           await repo.updateBusinessProfile(organization.id, {
             description: blueprint.description_suffix,
+            service_mode: data.service_mode ?? blueprint.service_mode,
             ...(data.city ? { city: data.city } : {}),
             ...(data.state ? { state: data.state } : {}),
+            ...(data.neighborhood
+              ? {
+                  neighborhood: data.neighborhood,
+                  service_neighborhoods: [data.neighborhood],
+                }
+              : {}),
             ...(data.phone ? { phone: data.phone } : {}),
+            ...(data.latitude !== undefined ? { latitude: data.latitude } : {}),
+            ...(data.longitude !== undefined ? { longitude: data.longitude } : {}),
             public_status: true,
           });
           await repo.updateOrganizationSettings(organization.id, {
@@ -716,6 +726,7 @@ export async function registerPlatformRoutes(
   app.get<{
     Querystring: {
       city?: string;
+      neighborhood?: string;
       category?: string;
       q?: string;
       limit?: string;
@@ -728,6 +739,7 @@ export async function registerPlatformRoutes(
 
     const businesses = await repo.listPublicDirectory({
       city: req.query.city,
+      neighborhood: req.query.neighborhood,
       category: req.query.category,
       q: req.query.q,
       limit,
@@ -741,4 +753,40 @@ export async function registerPlatformRoutes(
       req.id,
     );
   });
+
+  app.get<{ Params: { slug: string }; Querystring: { limit?: string } }>(
+    "/api/v1/public/businesses/:slug/indications",
+    async (req) => {
+      const rawLimit = Number(req.query.limit ?? 10);
+      const limit = Number.isFinite(rawLimit)
+        ? Math.min(Math.max(Math.floor(rawLimit), 1), 50)
+        : 10;
+      const indications = await repo.listBusinessIndications(
+        req.params.slug,
+        limit,
+      );
+      return createSuccessEnvelope({ indications }, req.id);
+    },
+  );
+
+  app.post<{ Params: { slug: string } }>(
+    "/api/v1/public/businesses/:slug/indications",
+    async (req, reply) => {
+      const data = parseOrFail(
+        CreateBusinessIndicationRequestSchema,
+        req.body,
+        "Informe seu nome e nota para indicar este profissional.",
+      );
+      const result = await repo.addBusinessIndication(req.params.slug, data);
+      return reply.status(201).send(createSuccessEnvelope(result, req.id));
+    },
+  );
+
+  app.post<{ Params: { slug: string } }>(
+    "/api/v1/public/businesses/:slug/contact-click",
+    async (req) => {
+      const result = await repo.recordWhatsappContactClick(req.params.slug);
+      return createSuccessEnvelope(result, req.id);
+    },
+  );
 }

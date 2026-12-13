@@ -2,7 +2,9 @@ import type {
   AddDomainRequest,
   AuditLogEntry,
   AuthUser,
+  BusinessIndication,
   BusinessProfile,
+  CreateBusinessIndicationRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -115,10 +117,28 @@ export interface PlatformRepository {
   ): Promise<PublicStorefrontPayload | undefined>;
   listPublicDirectory(filters?: {
     city?: string;
+    neighborhood?: string;
     category?: string;
     q?: string;
     limit?: number;
   }): Promise<PublicStorefrontPayload[]>;
+
+  // Neighbor Indications & Contact Leads (Map / Indica+ mechanics)
+  listBusinessIndications(
+    slug: string,
+    limit?: number,
+  ): Promise<BusinessIndication[]>;
+  addBusinessIndication(
+    slug: string,
+    input: CreateBusinessIndicationRequest,
+  ): Promise<{
+    indication: BusinessIndication;
+    indications_count: number;
+    rating_avg: number;
+    reviews_count: number;
+    highlight_quote: string | null;
+  }>;
+  recordWhatsappContactClick(slug: string): Promise<{ whatsapp_clicks_count: number }>;
 
   // Audit Logs
   appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry>;

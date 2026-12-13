@@ -109,6 +109,14 @@ export default async function PublicBusinessProfilePage({
           `Agendamento online em ${tenant.brand.displayName} pelo celular ou pelo Meta Muse.`
         }
         address={tenant.brand.address ?? "Atendimento agendado"}
+        phone={tenant.brand.phone}
+        neighborhood={tenant.neighborhood}
+        serviceNeighborhoods={tenant.serviceNeighborhoods}
+        serviceMode={tenant.serviceMode}
+        featuredTier={tenant.featuredTier}
+        indicationsCount={tenant.indicationsCount}
+        ratingAvg={tenant.ratingAvg}
+        highlightQuote={tenant.highlightQuote}
         openingHours={tenant.openingHours}
         brandPrimary={tenant.brand.brandPrimary}
         themePreset={tenant.themePreset}

@@ -1,4 +1,4 @@
-import type { StorefrontThemePreset } from "@flowsync/shared-types";
+import type { ServiceMode, StorefrontThemePreset } from "@flowsync/shared-types";
 
 export interface StarterServiceBlueprint {
   name: string;
@@ -11,6 +11,7 @@ export interface StarterServiceBlueprint {
 export interface StarterTemplateBlueprint {
   key: string;
   business_category: string;
+  service_mode: ServiceMode;
   specialty: string;
   brand_primary: string;
   brand_secondary: string;
@@ -23,12 +24,13 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   diarista: {
     key: "diarista",
     business_category: "ProfessionalService",
+    service_mode: "both",
     specialty: "Diarista & Organização Residencial",
     brand_primary: "#15A6A0",
     brand_secondary: "#3157D5",
     theme_preset: "classic_light",
     description_suffix:
-      "Limpeza residencial, faxina completa e organização com agendamento rápido pelo celular e emissão de Nota Fiscal (NFS-e).",
+      "Limpeza residencial, faxina completa e organização com agendamento rápido pelo celular e atendimento por bairro.",
     services: [
       {
         name: "Diária Padrão (4h)",
@@ -56,12 +58,13 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   eletricista: {
     key: "eletricista",
     business_category: "ProfessionalService",
+    service_mode: "both",
     specialty: "Eletricista & Manutenção Residencial",
     brand_primary: "#3157D5",
     brand_secondary: "#15A6A0",
     theme_preset: "modern_blue",
     description_suffix:
-      "Instalações elétricas, manutenção preventiva e reparos rápidos com agendamento online e Nota Fiscal.",
+      "Instalações elétricas, manutenção preventiva e reparos rápidos com orçamento no WhatsApp e agendamento de visita.",
     services: [
       {
         name: "Visita Técnica & Orçamento",
@@ -89,6 +92,7 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   barbearia: {
     key: "barbearia",
     business_category: "HairSalon",
+    service_mode: "booking",
     specialty: "Barbeiro Especialista",
     brand_primary: "#C99746",
     brand_secondary: "#15A6A0",
@@ -122,6 +126,7 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   salao: {
     key: "salao",
     business_category: "HairSalon",
+    service_mode: "booking",
     specialty: "Cabeleireira & Hair Stylist",
     brand_primary: "#9E7735",
     brand_secondary: "#15A6A0",
@@ -155,6 +160,7 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   manicure: {
     key: "manicure",
     business_category: "BeautySalon",
+    service_mode: "booking",
     specialty: "Manicure & Nail Designer",
     brand_primary: "#B54C78",
     brand_secondary: "#15A6A0",
@@ -188,6 +194,7 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   petshop: {
     key: "petshop",
     business_category: "PetStore",
+    service_mode: "booking",
     specialty: "Banho, Tosa & Bem-Estar Pet",
     brand_primary: "#15A6A0",
     brand_secondary: "#E07A38",
@@ -221,12 +228,13 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   psicologo: {
     key: "psicologo",
     business_category: "MedicalBusiness",
+    service_mode: "booking",
     specialty: "Psicologia Clínica • Presencial e Online",
     brand_primary: "#2B6CB0",
     brand_secondary: "#15A6A0",
     theme_preset: "classic_light",
     description_suffix:
-      "Atendimento psicológico presencial e online com agendamento sigiloso e emissão de Nota Fiscal (NFS-e).",
+      "Atendimento psicológico presencial e online com agendamento sigiloso pelo celular.",
     services: [
       {
         name: "Sessão de Psicoterapia (50 min)",
@@ -254,12 +262,13 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
   advogado: {
     key: "advogado",
     business_category: "LegalService",
+    service_mode: "booking",
     specialty: "Advocacia & Consultoria Jurídica",
     brand_primary: "#1E3A5F",
     brand_secondary: "#C99746",
     theme_preset: "classic_light",
     description_suffix:
-      "Consultas jurídicas presenciais e online com agendamento rápido e emissão de Nota Fiscal.",
+      "Consultas jurídicas presenciais e online com agendamento rápido pelo celular.",
     services: [
       {
         name: "Consulta Jurídica Inicial",
@@ -284,15 +293,186 @@ const TEMPLATES: Record<string, StarterTemplateBlueprint> = {
       },
     ],
   },
+  eletronica: {
+    key: "eletronica",
+    business_category: "ElectronicsRepair",
+    service_mode: "both",
+    specialty: "Assistência Técnica & Eletrônica",
+    brand_primary: "#0EA5E9",
+    brand_secondary: "#15A6A0",
+    theme_preset: "dark_luxury",
+    description_suffix:
+      "Conserto de TVs, celulares, notebooks, placas eletrônicas e eletrodomésticos com diagnóstico rápido e garantia.",
+    services: [
+      {
+        name: "Diagnóstico & Orçamento em Bancada",
+        category: "Diagnóstico",
+        description: "Avaliação técnica completa do aparelho com orçamento transparente.",
+        duration_minutes: 40,
+        price_cents: 5000,
+      },
+      {
+        name: "Reparo de TV / Som / Micro-ondas",
+        category: "Eletrônica",
+        description: "Troca de componentes, fonte ou LEDs com garantia de serviço.",
+        duration_minutes: 90,
+        price_cents: 18000,
+      },
+      {
+        name: "Manutenção de Celular ou Notebook",
+        category: "Informática",
+        description: "Troca de tela, bateria, conector de carga e limpeza interna.",
+        duration_minutes: 60,
+        price_cents: 15000,
+      },
+    ],
+  },
+  pedreiro: {
+    key: "pedreiro",
+    business_category: "HomeAndConstructionBusiness",
+    service_mode: "quote",
+    specialty: "Pedreiro • Reformas e Construção",
+    brand_primary: "#EA580C",
+    brand_secondary: "#15A6A0",
+    theme_preset: "dark_luxury",
+    description_suffix:
+      "Reformas residenciais, assentamento de pisos e porcelanato, reboco, muros e pequenos reparos no seu bairro.",
+    services: [
+      {
+        name: "Visita Técnica para Orçamento",
+        category: "Orçamento",
+        description: "Medição no local e levantamento de material e mão de obra.",
+        duration_minutes: 60,
+        price_cents: 0,
+      },
+      {
+        name: "Diária de Pedreiro (Pequenos Reparos)",
+        category: "Reforma",
+        description: "Serviços de alvenaria, reboco, contrapiso e acabamentos.",
+        duration_minutes: 480,
+        price_cents: 25000,
+      },
+      {
+        name: "Assentamento de Piso / Revestimento",
+        category: "Acabamento",
+        description: "Instalação nivelada de cerâmica, porcelanato ou azulejo.",
+        duration_minutes: 480,
+        price_cents: 32000,
+      },
+    ],
+  },
+  marceneiro: {
+    key: "marceneiro",
+    business_category: "HomeAndConstructionBusiness",
+    service_mode: "quote",
+    specialty: "Marceneiro • Móveis Planejados e Reparos",
+    brand_primary: "#B45309",
+    brand_secondary: "#15A6A0",
+    theme_preset: "dark_luxury",
+    description_suffix:
+      "Móveis planejados sob medida, montagem, ajuste de portas, gavetas e restauração em madeira e MDF.",
+    services: [
+      {
+        name: "Visita para Medição e Orçamento",
+        category: "Planejados",
+        description: "Medição no ambiente para projeto de móveis sob medida.",
+        duration_minutes: 60,
+        price_cents: 0,
+      },
+      {
+        name: "Reparo de Portas, Dobradiças e Corrediças",
+        category: "Manutenção",
+        description: "Regulagem e troca de ferragens em armários e guarda-roupas.",
+        duration_minutes: 90,
+        price_cents: 14000,
+      },
+      {
+        name: "Montagem / Adaptação de Móveis",
+        category: "Montagem",
+        description: "Montagem profissional com nivelamento e acabamento limpo.",
+        duration_minutes: 120,
+        price_cents: 18000,
+      },
+    ],
+  },
+  ar_condicionado: {
+    key: "ar_condicionado",
+    business_category: "HVACBusiness",
+    service_mode: "both",
+    specialty: "Técnico em Ar-Condicionado e Refrigeração",
+    brand_primary: "#06B6D4",
+    brand_secondary: "#3157D5",
+    theme_preset: "modern_blue",
+    description_suffix:
+      "Instalação, higienização completa, carga de gás e manutenção de ar-condicionado split no seu bairro.",
+    services: [
+      {
+        name: "Higienização Completa de Split",
+        category: "Limpeza",
+        description: "Lavagem de filtros, turbina e bandeja com bactericida.",
+        duration_minutes: 60,
+        price_cents: 15000,
+      },
+      {
+        name: "Visita Técnica & Diagnóstico",
+        category: "Manutenção",
+        description: "Verificação de gás, placa, capacitor e vazamentos.",
+        duration_minutes: 60,
+        price_cents: 8000,
+      },
+      {
+        name: "Instalação de Ar-Condicionado Split",
+        category: "Instalação",
+        description: "Instalação padrão com vácuo e teste de rendimento.",
+        duration_minutes: 180,
+        price_cents: 45000,
+      },
+    ],
+  },
+  pintor: {
+    key: "pintor",
+    business_category: "HousePainter",
+    service_mode: "quote",
+    specialty: "Pintor Residencial e Comercial",
+    brand_primary: "#10B981",
+    brand_secondary: "#3157D5",
+    theme_preset: "classic_light",
+    description_suffix:
+      "Pintura interna e externa, massa corrida, textura, verniz e acabamento limpo sem sujeira.",
+    services: [
+      {
+        name: "Visita para Orçamento de Pintura",
+        category: "Orçamento",
+        description: "Avaliação de metragem, parede e lista de tintas.",
+        duration_minutes: 45,
+        price_cents: 0,
+      },
+      {
+        name: "Pintura de Cômodo (Quarto/Sala)",
+        category: "Pintura",
+        description: "Proteção de piso/móveis, correção e duas demãos.",
+        duration_minutes: 360,
+        price_cents: 28000,
+      },
+      {
+        name: "Aplicação de Massa Corrida & Acabamento",
+        category: "Acabamento",
+        description: "Nivelamento liso de paredes com lixamento técnico.",
+        duration_minutes: 480,
+        price_cents: 35000,
+      },
+    ],
+  },
   autonomo: {
     key: "autonomo",
     business_category: "ProfessionalService",
+    service_mode: "both",
     specialty: "Prestador de Serviços Profissionais",
     brand_primary: "#3157D5",
     brand_secondary: "#15A6A0",
     theme_preset: "modern_blue",
     description_suffix:
-      "Atendimento profissional com agendamento online pelo celular e emissão de Nota Fiscal (NFS-e).",
+      "Atendimento profissional no seu bairro com orçamento rápido no WhatsApp e agendamento pelo celular.",
     services: [
       {
         name: "Visita Técnica / Avaliação",

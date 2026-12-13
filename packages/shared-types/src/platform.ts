@@ -47,6 +47,12 @@ export const AuthUserSchema = z.object({
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;
 
+export const ServiceModeSchema = z.enum(["booking", "quote", "both"]);
+export type ServiceMode = z.infer<typeof ServiceModeSchema>;
+
+export const FeaturedTierSchema = z.enum(["free", "indicated", "featured"]);
+export type FeaturedTier = z.infer<typeof FeaturedTierSchema>;
+
 // Organizations & Onboarding
 export const CreateOrganizationRequestSchema = z.object({
   name: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(120),
@@ -57,7 +63,11 @@ export const CreateOrganizationRequestSchema = z.object({
   auto_seed_starter: z.boolean().optional().default(false),
   city: z.string().trim().max(80).optional(),
   state: z.string().trim().max(40).optional(),
+  neighborhood: z.string().trim().max(100).optional(),
   phone: z.string().trim().max(32).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  service_mode: ServiceModeSchema.optional(),
 });
 export type CreateOrganizationRequest = z.infer<
   typeof CreateOrganizationRequestSchema
@@ -81,8 +91,19 @@ export const BusinessProfileSchema = z.object({
   email: z.string().email().nullable().optional(),
   phone: z.string().nullable().optional(),
   address_line: z.string().nullable().optional(),
+  neighborhood: z.string().nullable().optional(),
+  service_neighborhoods: z.array(z.string()).default([]),
   city: z.string().nullable().optional(),
   state: z.string().nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  service_mode: ServiceModeSchema.default("both"),
+  featured_tier: FeaturedTierSchema.default("free"),
+  indications_count: z.number().int().nonnegative().default(0),
+  rating_avg: z.number().min(0).max(5).default(0),
+  reviews_count: z.number().int().nonnegative().default(0),
+  highlight_quote: z.string().nullable().optional(),
+  whatsapp_clicks_count: z.number().int().nonnegative().default(0),
   website_url: z.string().url().nullable().optional(),
   logo_url: z.string().url().nullable().optional(),
   public_status: z.boolean(),
@@ -97,14 +118,44 @@ export const UpdateBusinessProfileRequestSchema = z.object({
   email: z.string().trim().email().nullable().optional(),
   phone: z.string().trim().max(32).nullable().optional(),
   address_line: z.string().trim().max(200).nullable().optional(),
+  neighborhood: z.string().trim().max(100).nullable().optional(),
+  service_neighborhoods: z.array(z.string().trim().min(1).max(80)).max(25).optional(),
   city: z.string().trim().max(80).nullable().optional(),
   state: z.string().trim().max(40).nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  service_mode: ServiceModeSchema.optional(),
   website_url: z.string().trim().url().nullable().optional(),
   logo_url: z.string().trim().url().nullable().optional(),
   public_status: z.boolean().optional(),
 });
 export type UpdateBusinessProfileRequest = z.infer<
   typeof UpdateBusinessProfileRequestSchema
+>;
+
+export const BusinessIndicationSchema = z.object({
+  id: z.string().uuid(),
+  organization_id: z.string().uuid(),
+  author_name: z.string(),
+  author_neighborhood: z.string().nullable().optional(),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().nullable().optional(),
+  created_at: z.string().datetime(),
+});
+export type BusinessIndication = z.infer<typeof BusinessIndicationSchema>;
+
+export const CreateBusinessIndicationRequestSchema = z.object({
+  author_name: z
+    .string()
+    .trim()
+    .min(2, "Informe seu nome (mínimo 2 caracteres).")
+    .max(80),
+  author_neighborhood: z.string().trim().max(80).nullable().optional(),
+  rating: z.number().int().min(1).max(5).default(5),
+  comment: z.string().trim().max(240).nullable().optional(),
+});
+export type CreateBusinessIndicationRequest = z.infer<
+  typeof CreateBusinessIndicationRequestSchema
 >;
 
 export const OrganizationSettingsSchema = z.object({
@@ -208,8 +259,19 @@ export const PublicStorefrontPayloadSchema = z.object({
   business_category: z.string(),
   phone: z.string().nullable().optional(),
   address_line: z.string().nullable().optional(),
+  neighborhood: z.string().nullable().optional(),
+  service_neighborhoods: z.array(z.string()).optional().default([]),
   city: z.string().nullable().optional(),
   state: z.string().nullable().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  service_mode: ServiceModeSchema.optional().default("both"),
+  featured_tier: FeaturedTierSchema.optional().default("free"),
+  indications_count: z.number().int().nonnegative().optional().default(0),
+  rating_avg: z.number().min(0).max(5).optional().default(0),
+  reviews_count: z.number().int().nonnegative().optional().default(0),
+  highlight_quote: z.string().nullable().optional(),
+  whatsapp_clicks_count: z.number().int().nonnegative().optional().default(0),
   website_url: z.string().nullable().optional(),
   logo_url: z.string().nullable().optional(),
   timezone: z.string(),

@@ -9,74 +9,164 @@ import { resolveStorefrontForHost } from "./tenant";
 export interface DirectoryCategoryMeta {
   slug: string;
   label: string;
+  shortLabel: string;
   pluralLabel: string;
   schemaCategory: string;
+  pinColor: string;
+  emoji: string;
   keywords: string[];
 }
 
 export const DIRECTORY_CATEGORIES: readonly DirectoryCategoryMeta[] = [
   {
-    slug: "diarista",
-    label: "Diarista",
-    pluralLabel: "Diaristas e Limpeza Residencial",
-    schemaCategory: "ProfessionalService",
-    keywords: ["diarista", "faxina", "limpeza", "passadoria", "organizacao"],
-  },
-  {
-    slug: "barbearia",
-    label: "Barbearia",
-    pluralLabel: "Barbearias",
-    schemaCategory: "HairSalon",
-    keywords: ["barbearia", "barber", "barba", "degrade"],
+    slug: "eletronica",
+    label: "Eletrônica",
+    shortLabel: "Eletrônica",
+    pluralLabel: "Eletrônicas e Assistência Técnica",
+    schemaCategory: "ElectronicsRepair",
+    pinColor: "#0EA5E9",
+    emoji: "🔌",
+    keywords: ["eletronica", "tv", "celular", "notebook", "conserto", "placa", "micro-ondas", "informatica"],
   },
   {
     slug: "cabeleireiro",
     label: "Cabeleireiro",
+    shortLabel: "Cabeleireiro",
     pluralLabel: "Cabeleireiros e Salões",
     schemaCategory: "HairSalon",
-    keywords: ["salao", "cabeleireiro", "escova", "mechas", "cabelo"],
+    pinColor: "#EC4899",
+    emoji: "💇",
+    keywords: ["salao", "cabeleireiro", "cabeleireira", "escova", "mechas", "cabelo"],
+  },
+  {
+    slug: "barbearia",
+    label: "Barbearia",
+    shortLabel: "Barbearia",
+    pluralLabel: "Barbearias",
+    schemaCategory: "HairSalon",
+    pinColor: "#C99746",
+    emoji: "💈",
+    keywords: ["barbearia", "barber", "barba", "degrade", "corte masculino"],
+  },
+  {
+    slug: "pedreiro",
+    label: "Pedreiro",
+    shortLabel: "Pedreiro",
+    pluralLabel: "Pedreiros e Reformas",
+    schemaCategory: "HomeAndConstructionBusiness",
+    pinColor: "#EA580C",
+    emoji: "🧱",
+    keywords: ["pedreiro", "reforma", "obra", "alvenaria", "piso", "porcelanato", "construcao"],
+  },
+  {
+    slug: "diarista",
+    label: "Diarista",
+    shortLabel: "Diarista",
+    pluralLabel: "Diaristas e Limpeza Residencial",
+    schemaCategory: "ProfessionalService",
+    pinColor: "#14B8A6",
+    emoji: "🧹",
+    keywords: ["diarista", "faxina", "limpeza", "passadoria", "organizacao"],
+  },
+  {
+    slug: "marceneiro",
+    label: "Marceneiro",
+    shortLabel: "Marceneiro",
+    pluralLabel: "Marceneiros e Móveis Planejados",
+    schemaCategory: "HomeAndConstructionBusiness",
+    pinColor: "#B45309",
+    emoji: "🪚",
+    keywords: ["marceneiro", "marcenaria", "moveis", "planejados", "madeira", "mdf", "armario"],
+  },
+  {
+    slug: "eletricista",
+    label: "Eletricista",
+    shortLabel: "Eletricista",
+    pluralLabel: "Eletricistas Residenciais e Prediais",
+    schemaCategory: "ProfessionalService",
+    pinColor: "#F59E0B",
+    emoji: "⚡",
+    keywords: ["eletricista", "eletrica", "chuveiro", "tomada", "disjuntor", "fiacao"],
+  },
+  {
+    slug: "ar-condicionado",
+    label: "Ar-condicionado",
+    shortLabel: "Ar-cond.",
+    pluralLabel: "Técnicos em Ar-Condicionado",
+    schemaCategory: "HVACBusiness",
+    pinColor: "#06B6D4",
+    emoji: "❄️",
+    keywords: ["ar-condicionado", "ar condicionado", "split", "refrigeracao", "climatizacao"],
+  },
+  {
+    slug: "pintor",
+    label: "Pintor",
+    shortLabel: "Pintor",
+    pluralLabel: "Pintores Residenciais e Comerciais",
+    schemaCategory: "HousePainter",
+    pinColor: "#10B981",
+    emoji: "🎨",
+    keywords: ["pintor", "pintora", "pintura", "massa corrida", "textura"],
   },
   {
     slug: "petshop",
     label: "Pet Shop",
+    shortLabel: "Pet Shop",
     pluralLabel: "Pet Shops e Banho & Tosa",
     schemaCategory: "PetStore",
-    keywords: ["pet", "banho", "tosa", "cachorro", "gato"],
+    pinColor: "#15A6A0",
+    emoji: "🐾",
+    keywords: ["pet", "banho", "tosa", "cachorro", "gato", "petshop"],
   },
   {
     slug: "manicure",
     label: "Manicure",
+    shortLabel: "Manicure",
     pluralLabel: "Manicures e Nail Designers",
     schemaCategory: "BeautySalon",
+    pinColor: "#DB2777",
+    emoji: "💅",
     keywords: ["manicure", "nail", "unha", "pedicure"],
   },
   {
     slug: "estetica",
     label: "Estética",
+    shortLabel: "Estética",
     pluralLabel: "Clínicas de Estética",
     schemaCategory: "BeautySalon",
+    pinColor: "#A855F7",
+    emoji: "✨",
     keywords: ["estetica", "facial", "drenagem", "sobrancelha"],
   },
   {
     slug: "psicologo",
     label: "Psicólogo & Saúde",
+    shortLabel: "Saúde",
     pluralLabel: "Psicólogos e Profissionais de Saúde",
     schemaCategory: "MedicalBusiness",
+    pinColor: "#3B82F6",
+    emoji: "🩺",
     keywords: ["psicologo", "terapia", "clinica", "dentista", "saude", "nutricionista"],
   },
   {
     slug: "advogado",
-    label: "Advogado & Consultoria",
+    label: "Advogado",
+    shortLabel: "Advogado",
     pluralLabel: "Advogados e Consultores",
     schemaCategory: "LegalService",
+    pinColor: "#6366F1",
+    emoji: "⚖️",
     keywords: ["advogado", "juridico", "oab", "direito", "consultoria"],
   },
   {
     slug: "autonomo",
-    label: "Autônomo & Técnico",
+    label: "Outros Serviços",
+    shortLabel: "Outros",
     pluralLabel: "Autônomos e Prestadores Técnicos",
     schemaCategory: "ProfessionalService",
-    keywords: ["eletricista", "tecnico", "encanador", "marido de aluguel", "autonomo"],
+    pinColor: "#22C55E",
+    emoji: "🛠️",
+    keywords: ["encanador", "marido de aluguel", "chaveiro", "autonomo", "tecnico"],
   },
 ] as const;
 
@@ -168,8 +258,19 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     business_category: "HairSalon",
     phone: "+55 85 99999-0000",
     address_line: "Av. Santos Dumont, 1200",
+    neighborhood: "Aldeota",
+    service_neighborhoods: ["Aldeota", "Meireles", "Dionísio Torres"],
     city: "Fortaleza",
     state: "CE",
+    latitude: -3.7327,
+    longitude: -38.5067,
+    service_mode: "booking",
+    featured_tier: "featured",
+    indications_count: 42,
+    rating_avg: 4.9,
+    reviews_count: 42,
+    highlight_quote: "Corte impecável, pontualidade e agendamento pelo celular em segundos.",
+    whatsapp_clicks_count: 87,
     website_url: null,
     logo_url: null,
     timezone: "America/Fortaleza",
@@ -188,8 +289,19 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     business_category: "PetStore",
     phone: "+55 85 98888-1122",
     address_line: "Rua Monsenhor Tabosa, 840",
+    neighborhood: "Meireles",
+    service_neighborhoods: ["Meireles", "Praia de Iracema", "Aldeota"],
     city: "Fortaleza",
     state: "CE",
+    latitude: -3.7261,
+    longitude: -38.4975,
+    service_mode: "booking",
+    featured_tier: "indicated",
+    indications_count: 28,
+    rating_avg: 4.8,
+    reviews_count: 28,
+    highlight_quote: "Cuidado carinhoso com meu pet, saiu cheiroso e super tranquilo!",
+    whatsapp_clicks_count: 54,
     website_url: null,
     logo_url: null,
     timezone: "America/Fortaleza",
@@ -260,6 +372,7 @@ async function fetchFromApiCandidates(
 
 export async function fetchPublicDirectory(filters?: {
   city?: string;
+  neighborhood?: string;
   categorySlug?: string;
   q?: string;
   limit?: number;
@@ -267,6 +380,7 @@ export async function fetchPublicDirectory(filters?: {
 }): Promise<{ businesses: PublicStorefrontPayload[]; source: "api" | "fallback" }> {
   const params = new URLSearchParams();
   if (filters?.city) params.set("city", filters.city);
+  if (filters?.neighborhood) params.set("neighborhood", filters.neighborhood);
   if (filters?.q) params.set("q", filters.q);
   if (filters?.limit) params.set("limit", String(filters.limit));
 
@@ -397,6 +511,16 @@ export async function resolvePublicBusinessPage(
         slug: sf.slug,
         source: "api",
         themePreset: sf.theme_preset ?? "dark_luxury",
+        neighborhood: sf.neighborhood ?? null,
+        serviceNeighborhoods: sf.service_neighborhoods ?? [],
+        latitude: sf.latitude ?? null,
+        longitude: sf.longitude ?? null,
+        serviceMode: sf.service_mode ?? "both",
+        featuredTier: sf.featured_tier ?? "free",
+        indicationsCount: sf.indications_count ?? 0,
+        ratingAvg: sf.rating_avg ?? 0,
+        reviewsCount: sf.reviews_count ?? 0,
+        highlightQuote: sf.highlight_quote ?? null,
         brand: {
           displayName: sf.display_name,
           shortName: sf.display_name.slice(0, 18),

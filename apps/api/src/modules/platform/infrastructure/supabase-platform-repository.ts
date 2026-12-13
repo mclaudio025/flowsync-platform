@@ -3,7 +3,9 @@ import type {
   AddDomainRequest,
   AuditLogEntry,
   AuthUser,
+  BusinessIndication,
   BusinessProfile,
+  CreateBusinessIndicationRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -370,7 +372,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
         error?.message ?? "Perfil comercial não encontrado.",
       );
     }
-    return data as BusinessProfile;
+    return this.normalizeProfileRow(data as Record<string, unknown>);
   }
 
   async updateOrganizationSettings(
@@ -696,6 +698,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
   async listPublicDirectory(filters?: {
     city?: string;
+    neighborhood?: string;
     category?: string;
     q?: string;
     limit?: number;
@@ -708,6 +711,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
         .trim();
 
     const cityFilter = norm(filters?.city);
+    const neighborhoodFilter = norm(filters?.neighborhood);
     const categoryFilter = norm(filters?.category);
     const queryFilter = norm(filters?.q);
     const limit = Math.min(Math.max(filters?.limit ?? 60, 1), 100);
@@ -737,9 +741,13 @@ export class SupabasePlatformRepository implements PlatformRepository {
       (settingsRows ?? []).map((s) => [s.organization_id as string, s]),
     );
 
+    const tierRank = (tier?: string) =>
+      tier === "featured" ? 0 : tier === "indicated" ? 1 : 2;
+
     const results: PublicStorefrontPayload[] = [];
-    for (const profile of profiles) {
-      const orgId = profile.organization_id as string;
+    for (const rawProfile of profiles) {
+      const profile = this.normalizeProfileRow(rawProfile as Record<string, unknown>);
+      const orgId = profile.organization_id;
       const org = orgMap.get(orgId);
       const settings = settingsMap.get(orgId);
       if (!org || !settings) continue;
@@ -749,15 +757,26 @@ export class SupabasePlatformRepository implements PlatformRepository {
       const sf: PublicStorefrontPayload = {
         organization_id: orgId,
         slug: org.slug as string,
-        display_name: profile.display_name as string,
-        description: (profile.description as string | null) ?? null,
-        business_category: profile.business_category as string,
-        phone: (profile.phone as string | null) ?? null,
-        address_line: (profile.address_line as string | null) ?? null,
-        city: (profile.city as string | null) ?? null,
-        state: (profile.state as string | null) ?? null,
-        website_url: (profile.website_url as string | null) ?? null,
-        logo_url: (profile.logo_url as string | null) ?? null,
+        display_name: profile.display_name,
+        description: profile.description ?? null,
+        business_category: profile.business_category,
+        phone: profile.phone ?? null,
+        address_line: profile.address_line ?? null,
+        neighborhood: profile.neighborhood ?? null,
+        service_neighborhoods: profile.service_neighborhoods ?? [],
+        city: profile.city ?? null,
+        state: profile.state ?? null,
+        latitude: profile.latitude ?? null,
+        longitude: profile.longitude ?? null,
+        service_mode: profile.service_mode ?? "both",
+        featured_tier: profile.featured_tier ?? "free",
+        indications_count: profile.indications_count ?? 0,
+        rating_avg: profile.rating_avg ?? 0,
+        reviews_count: profile.reviews_count ?? 0,
+        highlight_quote: profile.highlight_quote ?? null,
+        whatsapp_clicks_count: profile.whatsapp_clicks_count ?? 0,
+        website_url: profile.website_url ?? null,
+        logo_url: profile.logo_url ?? null,
         timezone: org.timezone as string,
         brand_primary: (settings.brand_primary as string) ?? "#3157D5",
         brand_secondary: (settings.brand_secondary as string) ?? "#15A6A0",
@@ -770,21 +789,180 @@ export class SupabasePlatformRepository implements PlatformRepository {
       };
 
       if (cityFilter && !norm(sf.city).includes(cityFilter)) continue;
+      if (neighborhoodFilter) {
+        const areaText = norm(
+          `${sf.neighborhood ?? ""} ${(sf.service_neighborhoods ?? []).join(" ")} ${sf.address_line ?? ""}`,
+        );
+        if (!areaText.includes(neighborhoodFilter)) continue;
+      }
       if (categoryFilter && norm(sf.business_category) !== categoryFilter) {
         continue;
       }
       if (queryFilter) {
         const haystack = norm(
-          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.address_line ?? ""}`,
+          `${sf.display_name} ${sf.description ?? ""} ${sf.business_category} ${sf.city ?? ""} ${sf.neighborhood ?? ""} ${(sf.service_neighborhoods ?? []).join(" ")} ${sf.address_line ?? ""}`,
         );
         if (!haystack.includes(queryFilter)) continue;
       }
 
       results.push(sf);
-      if (results.length >= limit) break;
     }
 
-    return results;
+    results.sort((a, b) => {
+      const tDiff = tierRank(a.featured_tier) - tierRank(b.featured_tier);
+      if (tDiff !== 0) return tDiff;
+      const iDiff = (b.indications_count ?? 0) - (a.indications_count ?? 0);
+      if (iDiff !== 0) return iDiff;
+      return (b.rating_avg ?? 0) - (a.rating_avg ?? 0);
+    });
+
+    return results.slice(0, limit);
+  }
+
+  async listBusinessIndications(
+    slug: string,
+    limit = 10,
+  ): Promise<BusinessIndication[]> {
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id")
+      .eq("slug", slug.trim().toLowerCase())
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) return [];
+
+    const { data } = await this.clients.admin
+      .from("business_indications")
+      .select("*")
+      .eq("organization_id", org.id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    return (data ?? []) as BusinessIndication[];
+  }
+
+  async addBusinessIndication(
+    slug: string,
+    input: CreateBusinessIndicationRequest,
+  ): Promise<{
+    indication: BusinessIndication;
+    indications_count: number;
+    rating_avg: number;
+    reviews_count: number;
+    highlight_quote: string | null;
+  }> {
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id")
+      .eq("slug", slug.trim().toLowerCase())
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+
+    const orgId = org.id as string;
+    const { data: rawProfile } = await this.clients.admin
+      .from("business_profiles")
+      .select("*")
+      .eq("organization_id", orgId)
+      .eq("public_status", true)
+      .maybeSingle();
+
+    if (!rawProfile) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
+    }
+
+    const profile = this.normalizeProfileRow(rawProfile as Record<string, unknown>);
+    const { data: inserted, error: insertErr } = await this.clients.admin
+      .from("business_indications")
+      .insert({
+        organization_id: orgId,
+        author_name: input.author_name.trim(),
+        author_neighborhood: input.author_neighborhood?.trim() || null,
+        rating: input.rating,
+        comment: input.comment?.trim() || null,
+      })
+      .select("*")
+      .single();
+
+    if (insertErr || !inserted) {
+      throw new PlatformError(
+        500,
+        "INTERNAL_ERROR",
+        insertErr?.message ?? "Não foi possível registrar a indicação.",
+      );
+    }
+
+    const prevCount = profile.reviews_count ?? 0;
+    const prevAvg = profile.rating_avg ?? 0;
+    const newReviewsCount = prevCount + 1;
+    const newRatingAvg = Number(
+      ((prevAvg * prevCount + input.rating) / newReviewsCount).toFixed(2),
+    );
+    const newIndicationsCount = (profile.indications_count ?? 0) + 1;
+    const cleanComment = input.comment?.trim() || null;
+    const newQuote =
+      cleanComment && cleanComment.length >= 6
+        ? cleanComment
+        : profile.highlight_quote ?? null;
+
+    await this.clients.admin
+      .from("business_profiles")
+      .update({
+        indications_count: newIndicationsCount,
+        reviews_count: newReviewsCount,
+        rating_avg: newRatingAvg,
+        highlight_quote: newQuote,
+      })
+      .eq("organization_id", orgId);
+
+    return {
+      indication: inserted as BusinessIndication,
+      indications_count: newIndicationsCount,
+      rating_avg: newRatingAvg,
+      reviews_count: newReviewsCount,
+      highlight_quote: newQuote,
+    };
+  }
+
+  async recordWhatsappContactClick(
+    slug: string,
+  ): Promise<{ whatsapp_clicks_count: number }> {
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id")
+      .eq("slug", slug.trim().toLowerCase())
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+
+    const orgId = org.id as string;
+    const { data: rawProfile } = await this.clients.admin
+      .from("business_profiles")
+      .select("*")
+      .eq("organization_id", orgId)
+      .eq("public_status", true)
+      .maybeSingle();
+
+    if (!rawProfile) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
+    }
+
+    const profile = this.normalizeProfileRow(rawProfile as Record<string, unknown>);
+    const nextCount = (profile.whatsapp_clicks_count ?? 0) + 1;
+
+    await this.clients.admin
+      .from("business_profiles")
+      .update({ whatsapp_clicks_count: nextCount })
+      .eq("organization_id", orgId);
+
+    return { whatsapp_clicks_count: nextCount };
   }
 
   async appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry> {
@@ -853,7 +1031,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       status: org.status as OrganizationDetail["status"],
       timezone: org.timezone as string,
       role,
-      profile: profile as BusinessProfile,
+      profile: this.normalizeProfileRow(profile as Record<string, unknown>),
       settings: settings as OrganizationSettings,
       created_at: org.created_at as string,
       updated_at: org.updated_at as string,
@@ -880,21 +1058,33 @@ export class SupabasePlatformRepository implements PlatformRepository {
     ]);
 
     if (!profile || !settings) return undefined;
+    const normalized = this.normalizeProfileRow(profile as Record<string, unknown>);
     const rawPreset = (settings.settings as Record<string, unknown> | null)
       ?.theme_preset;
 
     return {
       organization_id: orgId,
       slug,
-      display_name: profile.display_name as string,
-      description: (profile.description as string | null) ?? null,
-      business_category: profile.business_category as string,
-      phone: (profile.phone as string | null) ?? null,
-      address_line: (profile.address_line as string | null) ?? null,
-      city: (profile.city as string | null) ?? null,
-      state: (profile.state as string | null) ?? null,
-      website_url: (profile.website_url as string | null) ?? null,
-      logo_url: (profile.logo_url as string | null) ?? null,
+      display_name: normalized.display_name,
+      description: normalized.description ?? null,
+      business_category: normalized.business_category,
+      phone: normalized.phone ?? null,
+      address_line: normalized.address_line ?? null,
+      neighborhood: normalized.neighborhood ?? null,
+      service_neighborhoods: normalized.service_neighborhoods ?? [],
+      city: normalized.city ?? null,
+      state: normalized.state ?? null,
+      latitude: normalized.latitude ?? null,
+      longitude: normalized.longitude ?? null,
+      service_mode: normalized.service_mode ?? "both",
+      featured_tier: normalized.featured_tier ?? "free",
+      indications_count: normalized.indications_count ?? 0,
+      rating_avg: normalized.rating_avg ?? 0,
+      reviews_count: normalized.reviews_count ?? 0,
+      highlight_quote: normalized.highlight_quote ?? null,
+      whatsapp_clicks_count: normalized.whatsapp_clicks_count ?? 0,
+      website_url: normalized.website_url ?? null,
+      logo_url: normalized.logo_url ?? null,
       timezone,
       brand_primary: settings.brand_primary as string,
       brand_secondary: settings.brand_secondary as string,
@@ -904,6 +1094,57 @@ export class SupabasePlatformRepository implements PlatformRepository {
           : "dark_luxury",
       pwa_enabled: Boolean(settings.pwa_enabled),
       public_status: true,
+    };
+  }
+
+  private normalizeProfileRow(row: Record<string, unknown>): BusinessProfile {
+    const rawMode = row.service_mode;
+    const service_mode =
+      rawMode === "booking" || rawMode === "quote" || rawMode === "both"
+        ? rawMode
+        : "both";
+    const rawTier = row.featured_tier;
+    const featured_tier =
+      rawTier === "featured" || rawTier === "indicated" || rawTier === "free"
+        ? rawTier
+        : "free";
+    return {
+      organization_id: row.organization_id as string,
+      legal_name: (row.legal_name as string | null) ?? null,
+      display_name: row.display_name as string,
+      description: (row.description as string | null) ?? null,
+      business_category: row.business_category as string,
+      email: (row.email as string | null) ?? null,
+      phone: (row.phone as string | null) ?? null,
+      address_line: (row.address_line as string | null) ?? null,
+      neighborhood: (row.neighborhood as string | null) ?? null,
+      service_neighborhoods: Array.isArray(row.service_neighborhoods)
+        ? (row.service_neighborhoods as string[])
+        : [],
+      city: (row.city as string | null) ?? null,
+      state: (row.state as string | null) ?? null,
+      latitude:
+        typeof row.latitude === "number"
+          ? row.latitude
+          : row.latitude !== null && row.latitude !== undefined
+            ? Number(row.latitude)
+            : null,
+      longitude:
+        typeof row.longitude === "number"
+          ? row.longitude
+          : row.longitude !== null && row.longitude !== undefined
+            ? Number(row.longitude)
+            : null,
+      service_mode,
+      featured_tier,
+      indications_count: Number(row.indications_count ?? 0) || 0,
+      rating_avg: Number(row.rating_avg ?? 0) || 0,
+      reviews_count: Number(row.reviews_count ?? 0) || 0,
+      highlight_quote: (row.highlight_quote as string | null) ?? null,
+      whatsapp_clicks_count: Number(row.whatsapp_clicks_count ?? 0) || 0,
+      website_url: (row.website_url as string | null) ?? null,
+      logo_url: (row.logo_url as string | null) ?? null,
+      public_status: Boolean(row.public_status),
     };
   }
 }
