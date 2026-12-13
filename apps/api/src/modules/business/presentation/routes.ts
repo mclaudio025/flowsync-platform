@@ -13,6 +13,7 @@ import { hasRequiredRole } from "@flowsync/tenant-context";
 import { PlatformError } from "../../platform/domain/errors.js";
 import type { PlatformRepository } from "../../platform/domain/repository.js";
 import type { AuthService } from "../../platform/infrastructure/auth-service.js";
+import { dispatchBookingWebhook } from "../../../shared/webhook-dispatcher.js";
 import type { BusinessRepository } from "../domain/repository.js";
 
 export interface BusinessRoutesOptions {
@@ -252,6 +253,13 @@ export async function registerBusinessRoutes(
         },
       });
 
+      dispatchBookingWebhook({
+        event: "booking.created",
+        organizationId: storefront.organization_id,
+        storefront,
+        booking,
+      });
+
       return reply.status(requiresDeposit ? 202 : 201).send(
         createSuccessEnvelope(
           {
@@ -435,6 +443,19 @@ export async function registerBusinessRoutes(
           start_time: booking.start_time,
         },
       });
+      const orgDetail = await platformRepo.getOrganizationForUser(
+        req.params.id,
+        req.userSession!.userId,
+      );
+      const storefront = orgDetail
+        ? await platformRepo.resolvePublicStorefrontBySlug(orgDetail.slug)
+        : undefined;
+      dispatchBookingWebhook({
+        event: "booking.created",
+        organizationId: req.params.id,
+        storefront,
+        booking,
+      });
       return reply.status(201).send(createSuccessEnvelope({ booking }, req.id));
     },
   );
@@ -455,6 +476,19 @@ export async function registerBusinessRoutes(
         resource_type: "booking",
         resource_id: booking.id,
         metadata: { date: booking.date, start_time: booking.start_time },
+      });
+      const orgDetail = await platformRepo.getOrganizationForUser(
+        req.params.id,
+        req.userSession!.userId,
+      );
+      const storefront = orgDetail
+        ? await platformRepo.resolvePublicStorefrontBySlug(orgDetail.slug)
+        : undefined;
+      dispatchBookingWebhook({
+        event: "booking.cancelled",
+        organizationId: req.params.id,
+        storefront,
+        booking,
       });
       return createSuccessEnvelope({ booking }, req.id);
     },

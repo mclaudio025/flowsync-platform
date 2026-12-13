@@ -277,6 +277,35 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     expect(slugs).toContain("org-alpha-sec");
     expect(slugs).not.toContain("org-beta-sec");
 
+    // AUTO-SEED ONBOARDING: diarista template creates 1 professional + 3 starter services
+    const seededOrgRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/organizations",
+      headers: { authorization: `Bearer ${ownerA.token}` },
+      payload: {
+        name: "Maria Diarista Express",
+        slug: "maria-diarista-express",
+        business_category: "ProfessionalService",
+        template_key: "diarista",
+        auto_seed_starter: true,
+        city: "Fortaleza",
+        state: "CE",
+        phone: "+55 85 99999-1234",
+      },
+    });
+    expect(seededOrgRes.statusCode).toBe(201);
+    const seededOrgId = seededOrgRes.json().data.organization.id as string;
+
+    const seededCatRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/public/businesses/maria-diarista-express/catalog",
+    });
+    expect(seededCatRes.statusCode).toBe(200);
+    const seededCat = seededCatRes.json().data;
+    expect(seededCat.services.length).toBe(3);
+    expect(seededCat.professionals.length).toBe(1);
+    expect(seededOrgId).toBeTruthy();
+
     await app.close();
   });
 });

@@ -24,6 +24,7 @@ import type {
 import { Button, EmptyState, StatusBadge } from "@flowsync/design-system";
 import { CalendarBoard } from "@/components/admin/CalendarBoard";
 import "@/components/admin/admin.css";
+import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
 import {
   IconCalendar,
   IconFileText,
@@ -101,7 +102,28 @@ function formatBrl(cents: number): string {
   }).format(cents / 100);
 }
 
-export function AdminConsole() {
+const ONBOARDING_TEMPLATES: Array<{
+  key: string;
+  label: string;
+  category: string;
+  placeholder: string;
+}> = [
+  { key: "diarista", label: "Diarista / Faxina", category: "ProfessionalService", placeholder: "Ex.: Maria Lima Diarista" },
+  { key: "eletricista", label: "Eletricista / Técnico", category: "ProfessionalService", placeholder: "Ex.: Carlos Eletricista" },
+  { key: "barbearia", label: "Barbearia", category: "HairSalon", placeholder: "Ex.: Barbearia Ouro" },
+  { key: "salao", label: "Salão de Beleza", category: "HairSalon", placeholder: "Ex.: Studio Ana Cabelos" },
+  { key: "manicure", label: "Manicure / Estética", category: "BeautySalon", placeholder: "Ex.: Studio Nails Julia" },
+  { key: "petshop", label: "Pet Shop", category: "PetStore", placeholder: "Ex.: PetCare Banho & Tosa" },
+  { key: "psicologo", label: "Psicólogo / Saúde", category: "MedicalBusiness", placeholder: "Ex.: Dra. Camila Psicologia" },
+  { key: "advogado", label: "Advogado / Consultoria", category: "LegalService", placeholder: "Ex.: Dr. Marcos Advocacia" },
+  { key: "autonomo", label: "Outro Autônomo", category: "ProfessionalService", placeholder: "Ex.: Serviços do João" },
+];
+
+export function AdminConsole({
+  supportWhatsapp,
+}: {
+  supportWhatsapp?: string;
+} = {}) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [orgs, setOrgs] = useState<OrganizationDetail[]>([]);
@@ -122,9 +144,14 @@ export function AdminConsole() {
 
   // Onboarding
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showAdvancedNav, setShowAdvancedNav] = useState(false);
+  const [newOrgTemplate, setNewOrgTemplate] = useState("diarista");
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgSlug, setNewOrgSlug] = useState("");
-  const [newOrgCategory, setNewOrgCategory] = useState("HairSalon");
+  const [newOrgCategory, setNewOrgCategory] = useState("ProfessionalService");
+  const [newOrgCity, setNewOrgCity] = useState("");
+  const [newOrgState, setNewOrgState] = useState("");
+  const [newOrgPhone, setNewOrgPhone] = useState("");
 
   // Business Core state
   const [calendarDate, setCalendarDate] = useState<string>(todayIsoDate());
@@ -339,7 +366,7 @@ export function AdminConsole() {
       const msg =
         err instanceof ApiClientError
           ? err.message
-          : "API indisponível em localhost:4000. Inicie o servidor com pnpm dev.";
+          : "Não foi possível conectar ao servidor agora. Tente novamente em instantes.";
       showMessage("danger", msg);
     } finally {
       setLoading(false);
@@ -364,13 +391,25 @@ export function AdminConsole() {
         slug: newOrgSlug || slugify(newOrgName),
         business_category: newOrgCategory,
         timezone: "America/Fortaleza",
+        template_key: newOrgTemplate,
+        auto_seed_starter: true,
+        ...(newOrgCity.trim() ? { city: newOrgCity.trim() } : {}),
+        ...(newOrgState.trim() ? { state: newOrgState.trim().toUpperCase() } : {}),
+        ...(newOrgPhone.trim() ? { phone: newOrgPhone.trim() } : {}),
       });
       await loadSession(token);
       setSelectedOrgId(res.organization.id);
       setShowOnboarding(false);
+      setActiveSection("profile");
       setNewOrgName("");
       setNewOrgSlug("");
-      showMessage("success", `Estabelecimento "${res.organization.name}" criado!`);
+      setNewOrgCity("");
+      setNewOrgState("");
+      setNewOrgPhone("");
+      showMessage(
+        "success",
+        `Pronto! "${res.organization.name}" já nasceu com 3 serviços prontos e sua página pública no ar. Compartilhe no WhatsApp ou ajuste os preços em Serviços!`,
+      );
     } catch (err) {
       showMessage("danger", err instanceof Error ? err.message : "Erro ao criar.");
     }
@@ -742,20 +781,27 @@ export function AdminConsole() {
     );
   }
 
-  const navItems: Array<{
+  const primaryNavItems: Array<{
     key: AdminSection;
     label: string;
     Icon: typeof IconCalendar;
   }> = [
     { key: "calendar", label: "Agenda", Icon: IconCalendar },
-    { key: "services", label: "Serviços", Icon: IconScissors },
-    { key: "professionals", label: "Profissionais", Icon: IconUser },
+    { key: "services", label: "Serviços e Preços", Icon: IconScissors },
     { key: "customers", label: "Clientes", Icon: IconUsers },
-    { key: "fiscal", label: "Fiscal / NFS-e", Icon: IconFileText },
-    { key: "brand", label: "Marca & PWA", Icon: IconPalette },
-    { key: "profile", label: "Perfil & Muse", Icon: IconSparkles },
-    { key: "members", label: "Equipe & RBAC", Icon: IconShield },
-    { key: "domains", label: "Domínios", Icon: IconGlobe },
+    { key: "fiscal", label: "Nota Fiscal (NFS-e)", Icon: IconFileText },
+    { key: "profile", label: "Meu App & Muse", Icon: IconSparkles },
+    { key: "brand", label: "Visual & Cores", Icon: IconPalette },
+  ];
+
+  const advancedNavItems: Array<{
+    key: AdminSection;
+    label: string;
+    Icon: typeof IconCalendar;
+  }> = [
+    { key: "professionals", label: "Profissionais", Icon: IconUser },
+    { key: "members", label: "Equipe e Acessos", Icon: IconShield },
+    { key: "domains", label: "Domínio Próprio", Icon: IconGlobe },
     { key: "audit", label: "Auditoria", Icon: IconShield },
   ];
 
@@ -847,7 +893,7 @@ export function AdminConsole() {
           </div>
 
           <nav style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            {navItems.map(({ key, label, Icon }) => {
+            {primaryNavItems.map(({ key, label, Icon }) => {
               const active = activeSection === key;
               return (
                 <button
@@ -877,6 +923,61 @@ export function AdminConsole() {
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => setShowAdvancedNav((v) => !v)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginTop: "10px",
+                padding: "8px 12px",
+                borderRadius: "8px",
+                border: "1px solid #242330",
+                backgroundColor: "transparent",
+                color: "#8E93A6",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              <span>Avançado (Equipe, Domínio)</span>
+              <span>{showAdvancedNav ? "▴" : "▾"}</span>
+            </button>
+
+            {showAdvancedNav
+              ? advancedNavItems.map(({ key, label, Icon }) => {
+                  const active = activeSection === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setActiveSection(key);
+                        setMobileMenuOpen(false);
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "9px 12px",
+                        borderRadius: "10px",
+                        border: "none",
+                        backgroundColor: active ? accentColor : "transparent",
+                        color: active ? "#FFFFFF" : "#9CA3AF",
+                        fontSize: "12px",
+                        fontWeight: active ? 700 : 500,
+                        cursor: "pointer",
+                        textAlign: "left",
+                      }}
+                    >
+                      <Icon size={15} color={active ? "#FFFFFF" : "#9CA3AF"} />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })
+              : null}
           </nav>
         </div>
 
@@ -908,10 +1009,11 @@ export function AdminConsole() {
 
           <Link
             href={activeOrg ? `/p/${activeOrg.slug}` : "/demo"}
+            target="_blank"
             style={{
               padding: "9px 12px",
               borderRadius: "8px",
-              backgroundColor: "rgba(255,255,255,0.06)",
+              backgroundColor: "rgba(255,255,255,0.08)",
               color: "#FFFFFF",
               textDecoration: "none",
               fontSize: "12px",
@@ -921,6 +1023,12 @@ export function AdminConsole() {
           >
             Abrir Minha Página Pública →
           </Link>
+
+          <WhatsAppSupportButton
+            variant="sidebar"
+            whatsappNumber={supportWhatsapp}
+            contextMessage={`Olá! Preciso de ajuda no painel do meu negócio "${activeOrg?.name ?? "FlowSyncApps"}".`}
+          />
 
           <button
             type="button"
@@ -965,20 +1073,56 @@ export function AdminConsole() {
 
           {showOnboarding || orgs.length === 0 ? (
             <section style={{ ...cardStyle, marginBottom: "22px" }}>
-              <h2 style={{ margin: "0 0 12px", fontSize: "18px", fontWeight: 700 }}>
-                Cadastrar Novo Estabelecimento
+              <h2 style={{ margin: "0 0 6px", fontSize: "20px", fontWeight: 700 }}>
+                Crie seu Aplicativo em 1 Minuto
               </h2>
+              <p style={{ margin: "0 0 16px", fontSize: "14px", color: "#667085", lineHeight: 1.5 }}>
+                Escolha sua área de atuação e preencha os dados abaixo. Nós já
+                montamos sua página pública, seu perfil profissional e 3
+                serviços prontos para você editar depois.
+              </p>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "18px" }}>
+                {ONBOARDING_TEMPLATES.map((tpl) => {
+                  const selected = newOrgTemplate === tpl.key;
+                  return (
+                    <button
+                      key={tpl.key}
+                      type="button"
+                      onClick={() => {
+                        setNewOrgTemplate(tpl.key);
+                        setNewOrgCategory(tpl.category);
+                      }}
+                      style={{
+                        padding: "8px 13px",
+                        borderRadius: "999px",
+                        border: selected
+                          ? "1.5px solid #3157D5"
+                          : "1px solid #D0D5DD",
+                        backgroundColor: selected ? "#EEF2FF" : "#FFFFFF",
+                        color: selected ? "#1E3A8A" : "#344054",
+                        fontSize: "13px",
+                        fontWeight: selected ? 700 : 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {tpl.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <form
                 onSubmit={handleCreateOrg}
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
                   gap: "12px",
                   alignItems: "end",
                 }}
               >
                 <label style={labelStyle}>
-                  Nome
+                  Nome do seu negócio ou seu nome
                   <input
                     type="text"
                     required
@@ -987,42 +1131,55 @@ export function AdminConsole() {
                       setNewOrgName(e.target.value);
                       setNewOrgSlug(slugify(e.target.value));
                     }}
-                    placeholder="Ex.: Barbearia Ouro"
+                    placeholder={
+                      ONBOARDING_TEMPLATES.find((t) => t.key === newOrgTemplate)
+                        ?.placeholder ?? "Ex.: Maria Lima Diarista"
+                    }
                     style={inputStyle}
                   />
                 </label>
                 <label style={labelStyle}>
-                  Slug
+                  Seu WhatsApp (para clientes)
+                  <input
+                    type="tel"
+                    value={newOrgPhone}
+                    onChange={(e) => setNewOrgPhone(e.target.value)}
+                    placeholder="(85) 99999-0000"
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  Cidade
                   <input
                     type="text"
-                    required
-                    value={newOrgSlug}
-                    onChange={(e) => setNewOrgSlug(slugify(e.target.value))}
+                    value={newOrgCity}
+                    onChange={(e) => setNewOrgCity(e.target.value)}
+                    placeholder="Ex.: Fortaleza"
                     style={inputStyle}
                   />
                 </label>
                 <label style={labelStyle}>
-                  Segmento
-                  <select
-                    value={newOrgCategory}
-                    onChange={(e) => setNewOrgCategory(e.target.value)}
+                  UF
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={newOrgState}
+                    onChange={(e) => setNewOrgState(e.target.value.toUpperCase())}
+                    placeholder="CE"
                     style={inputStyle}
-                  >
-                    <option value="HairSalon">Barbearia / Salão (HairSalon)</option>
-                    <option value="PetStore">Pet Shop / Banho & Tosa (PetStore)</option>
-                    <option value="NailSalon">Manicure / Nail Design (NailSalon)</option>
-                    <option value="BeautySalon">Estética / Beleza (BeautySalon)</option>
-                    <option value="ProfessionalService">Diarista / Eletricista / Técnico / Autônomo (ProfessionalService)</option>
-                    <option value="MedicalClinic">Psicólogo / Nutricionista / Clínica (MedicalClinic)</option>
-                    <option value="Dentist">Dentista / Odontologia (Dentist)</option>
-                    <option value="LegalService">Advogado / Escritório (LegalService)</option>
-                    <option value="AutoRepair">Oficina / Automotivo (AutoRepair)</option>
-                    <option value="Restaurant">Restaurante / Alimentação (Restaurant)</option>
-                  </select>
+                  />
                 </label>
-                <Button type="submit" variant="primary">
-                  Criar
-                </Button>
+                <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingTop: "6px" }}>
+                  <div style={{ fontSize: "13px", color: "#667085" }}>
+                    Link do seu app:{" "}
+                    <strong style={{ color: "#172033" }}>
+                      flowsyncapps.com.br/p/{newOrgSlug || "seu-nome"}
+                    </strong>
+                  </div>
+                  <Button type="submit" variant="primary">
+                    Criar Meu App Pronto Agora
+                  </Button>
+                </div>
               </form>
             </section>
           ) : null}
@@ -1680,8 +1837,21 @@ export function AdminConsole() {
                         <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
                       </label>
                       <label style={labelStyle}>
-                        Categoria Schema.org
-                        <input type="text" value={category} onChange={(e) => setCategory(e.target.value)} disabled={!isOrgAdmin} style={inputStyle} />
+                        Tipo de Negócio
+                        <select
+                          value={category}
+                          onChange={(e) => setCategory(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          style={inputStyle}
+                        >
+                          <option value="ProfessionalService">Diarista / Eletricista / Técnico / Autônomo</option>
+                          <option value="HairSalon">Barbearia / Salão de Beleza</option>
+                          <option value="BeautySalon">Manicure / Estética</option>
+                          <option value="PetStore">Pet Shop / Banho & Tosa</option>
+                          <option value="MedicalBusiness">Psicólogo / Saúde / Clínica</option>
+                          <option value="LegalService">Advogado / Consultoria</option>
+                          <option value="LocalBusiness">Outro Negócio Local</option>
+                        </select>
                       </label>
                       <label style={labelStyle}>
                         Telefone / WhatsApp
@@ -1783,12 +1953,30 @@ export function AdminConsole() {
                               onClick={() => {
                                 if (typeof navigator !== "undefined" && navigator.clipboard) {
                                   void navigator.clipboard.writeText(publicProfileUrl);
-                                  showMessage("success", "Link público copiado! Agora cole no Instagram, Google e OpenStreetMap.");
+                                  showMessage("success", "Link público copiado! Agora cole no Instagram, Google ou envie no WhatsApp.");
                                 }
                               }}
                             >
                               Copiar Link
                             </Button>
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(`Olá! Agora você pode ver meus serviços, preços e agendar horário direto pelo meu app: ${publicProfileUrl}`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                padding: "9px 14px",
+                                borderRadius: "8px",
+                                backgroundColor: "#16865B",
+                                color: "#FFFFFF",
+                                fontSize: "13px",
+                                fontWeight: 700,
+                                textDecoration: "none",
+                              }}
+                            >
+                              Enviar no WhatsApp
+                            </a>
                             <Link
                               href={`/p/${activeOrg.slug}`}
                               target="_blank"
@@ -1969,7 +2157,7 @@ export function AdminConsole() {
               {activeSection === "domains" ? (
                 <section style={cardStyle}>
                   <h2 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700 }}>
-                    Domínios Próprios & Caddy On-Demand TLS
+                    Domínio Próprio (seunegocio.com.br)
                   </h2>
                   {isOrgAdmin ? (
                     <form onSubmit={handleAddDomain} style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "18px" }}>

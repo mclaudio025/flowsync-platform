@@ -18,6 +18,8 @@ import {
   hasRequiredRole,
   resolveTenantFromHost,
 } from "@flowsync/tenant-context";
+import type { BusinessRepository } from "../../business/domain/repository.js";
+import { resolveStarterTemplate } from "../../../shared/starter-templates.js";
 import { PlatformError } from "../domain/errors.js";
 import type { PlatformRepository } from "../domain/repository.js";
 import {
@@ -39,6 +41,7 @@ declare module "fastify" {
 
 export interface PlatformRoutesOptions {
   repo: PlatformRepository;
+  businessRepo?: BusinessRepository;
   authService: AuthService;
   baseDomain?: string;
 }
@@ -307,10 +310,67 @@ export async function registerPlatformRoutes(
         req.body,
         "Dados inválidos para criação de estabelecimento.",
       );
-      const organization = await repo.createOrganizationWithOwner(
+      let organization = await repo.createOrganizationWithOwner(
         req.userSession!.userId,
         data,
       );
+
+      // Instant 90-second onboarding: populate location, brand theme, 1st professional & 3 starter services
+      if (data.auto_seed_starter) {
+        const blueprint = resolveStarterTemplate(
+          data.template_key,
+          data.business_category,
+        );
+        const ownerUser = await repo.findUserById(req.userSession!.userId);
+
+        try {
+          await repo.updateBusinessProfile(organization.id, {
+            description: blueprint.description_suffix,
+            ...(data.city ? { city: data.city } : {}),
+            ...(data.state ? { state: data.state } : {}),
+            ...(data.phone ? { phone: data.phone } : {}),
+            public_status: true,
+          });
+          await repo.updateOrganizationSettings(organization.id, {
+            brand_primary: blueprint.brand_primary,
+            brand_secondary: blueprint.brand_secondary,
+            pwa_enabled: true,
+            settings: { theme_preset: blueprint.theme_preset },
+          });
+
+          if (options.businessRepo) {
+            await options.businessRepo.createProfessional(organization.id, {
+              name: ownerUser?.full_name || organization.name,
+              specialty: blueprint.specialty,
+              avatar_color: blueprint.brand_primary,
+              work_start_hour: 8,
+              work_end_hour: 19,
+            });
+            for (const svc of blueprint.services) {
+              await options.businessRepo.createService(organization.id, {
+                name: svc.name,
+                category: svc.category,
+                description: svc.description,
+                duration_minutes: svc.duration_minutes,
+                price_cents: svc.price_cents,
+                requires_deposit: false,
+                deposit_cents: null,
+              });
+            }
+          }
+
+          const refreshed = await repo.getOrganizationForUser(
+            organization.id,
+            req.userSession!.userId,
+          );
+          if (refreshed) {
+            organization = refreshed;
+          }
+        } catch {
+          // Starter seeding is best-effort; never fail organization creation
+        }
+      }
+
       return reply
         .status(201)
         .send(createSuccessEnvelope({ organization }, req.id));

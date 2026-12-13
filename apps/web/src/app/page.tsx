@@ -12,7 +12,9 @@ export default async function RootPage() {
 
   // Platform root domain (flowsyncapps.com.br / localhost:3000) renders the commercial landing page
   if (tenant.resolutionKind === "platform_root") {
-    return <FlowSyncLanding />;
+    const supportWhatsapp =
+      process.env.SUPPORT_WHATSAPP ?? process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP;
+    return <FlowSyncLanding supportWhatsapp={supportWhatsapp} />;
   }
 
   // Tenant subdomain or custom domain renders the white-label PWA booking app + Muse JSON-LD

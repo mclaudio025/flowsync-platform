@@ -189,6 +189,7 @@ export async function buildApp(
   // Register Sprint 1 (Platform Core) & Sprint 2 (Business Core) Routes
   await registerPlatformRoutes(app, {
     repo: platformRepo,
+    businessRepo,
     authService,
     baseDomain,
   });

@@ -53,6 +53,11 @@ export const CreateOrganizationRequestSchema = z.object({
   slug: SlugSchema,
   business_category: z.string().trim().min(2).max(64).default("HairSalon"),
   timezone: z.string().trim().min(3).max(64).default("America/Fortaleza"),
+  template_key: z.string().trim().max(40).optional(),
+  auto_seed_starter: z.boolean().optional().default(false),
+  city: z.string().trim().max(80).optional(),
+  state: z.string().trim().max(40).optional(),
+  phone: z.string().trim().max(32).optional(),
 });
 export type CreateOrganizationRequest = z.infer<
   typeof CreateOrganizationRequestSchema

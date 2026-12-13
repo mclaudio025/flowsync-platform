@@ -18,6 +18,7 @@ import {
   IconZap,
 } from "@/components/icons";
 import "@/components/landing/landing.css";
+import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
 
 interface VerticalScenario {
   id: string;
@@ -198,7 +199,11 @@ const PLANS = [
   },
 ];
 
-export function FlowSyncLanding() {
+export function FlowSyncLanding({
+  supportWhatsapp,
+}: {
+  supportWhatsapp?: string;
+} = {}) {
   const [selectedId, setSelectedId] = useState<string>(VERTICALS[0]!.id);
   const active =
     VERTICALS.find((v) => v.id === selectedId) ?? VERTICALS[0]!;
@@ -1254,6 +1259,10 @@ export function FlowSyncLanding() {
           </div>
         </div>
       </footer>
+      <WhatsAppSupportButton
+        variant="floating"
+        whatsappNumber={supportWhatsapp}
+      />
     </div>
   );
 }
