@@ -5,7 +5,7 @@
  * - NEVER intercept /_next/* JS/CSS bundles (Next.js manages immutable hashes natively;
  *   intercepting /_next/static causes stale-chunk hydration errors).
  */
-const STATIC_CACHE = "flowsync-static-v3";
+const STATIC_CACHE = "flowsync-static-v4";
 const STATIC_ASSETS = ["/icon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -46,6 +46,21 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/") ||
     request.headers.has("authorization")
   ) {
+    return;
+  }
+
+  // Network-first handler for public page navigations (satisfies Android Chrome WebAPK
+  // start_url fetch check without caching dynamic HTML).
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(
+        () =>
+          new Response(
+            "<!DOCTYPE html><html lang='pt-BR'><head><meta charset='utf-8'/><meta name='viewport' content='width=device-width,initial-scale=1'/><title>Sem conexão</title></head><body style='font-family:system-ui,sans-serif;padding:32px;text-align:center'><h2>Você está sem internet</h2><p>Reconecte-se para ver os horários atualizados e agendar.</p></body></html>",
+            { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
+          ),
+      ),
+    );
     return;
   }
 

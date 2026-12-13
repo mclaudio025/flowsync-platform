@@ -4,6 +4,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // Always emit <link rel="manifest"> and metadata synchronously inside <head>
+  // so Android Chrome WebAPK installability never misses streamed metadata.
+  htmlLimitedBots: /.*/,
   transpilePackages: [
     "@flowsync/design-system",
     "@flowsync/shared-types",
