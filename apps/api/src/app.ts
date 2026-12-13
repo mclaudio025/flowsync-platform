@@ -108,8 +108,34 @@ export async function buildApp(
     contentSecurityPolicy: false,
   });
 
+  const allowedOrigins = process.env.CORS_ORIGINS?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   await app.register(cors, {
-    origin: process.env.CORS_ORIGINS?.split(",").map((s) => s.trim()) ?? true,
+    origin:
+      allowedOrigins && allowedOrigins.length > 0
+        ? (origin, cb) => {
+            if (
+              !origin ||
+              allowedOrigins.includes(origin) ||
+              origin === `https://${baseDomain}` ||
+              origin === `https://www.${baseDomain}` ||
+              origin.endsWith(`.${baseDomain}`)
+            ) {
+              cb(null, true);
+              return;
+            }
+            cb(null, false);
+          }
+        : true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "Idempotency-Key",
+      "X-Request-Id",
+    ],
   });
 
   await app.register(rateLimit, {

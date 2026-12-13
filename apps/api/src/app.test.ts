@@ -32,6 +32,22 @@ describe("@flowsync/api foundation", () => {
     await app.close();
   });
 
+  it("allows CORS preflight PATCH requests for admin settings updates", async () => {
+    const app = await buildApp({ logger: false, baseDomain: "flowsyncapps.com.br" });
+    const res = await app.inject({
+      method: "OPTIONS",
+      url: "/api/v1/organizations/test/settings",
+      headers: {
+        origin: "https://flowsyncapps.com.br",
+        "access-control-request-method": "PATCH",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    expect(res.statusCode).toBe(204);
+    expect(String(res.headers["access-control-allow-methods"] ?? "")).toContain("PATCH");
+    await app.close();
+  });
+
   it("enforces agent authentication, scopes, idempotency, and human approval for deposits", async () => {
     const store = new InMemoryAgentStore();
     store.registerCredential("fs_agt_read_only", {
