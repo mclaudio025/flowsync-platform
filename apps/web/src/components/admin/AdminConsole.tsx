@@ -213,6 +213,10 @@ export function AdminConsole({
   const [stateCode, setStateCode] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
+  const [hideExactAddress, setHideExactAddress] = useState(false);
+  const [visitFeeLabel, setVisitFeeLabel] = useState("");
+  const [availableThisWeek, setAvailableThisWeek] = useState(true);
+  const [isolateStorefront, setIsolateStorefront] = useState(false);
   const [serviceMode, setServiceMode] = useState<ServiceMode>("both");
   const [publicStatus, setPublicStatus] = useState(true);
 
@@ -252,6 +256,10 @@ export function AdminConsole({
     setStateCode(org.profile.state ?? "");
     setLatitude(org.profile.latitude ?? null);
     setLongitude(org.profile.longitude ?? null);
+    setHideExactAddress(Boolean(org.profile.hide_exact_address));
+    setVisitFeeLabel(org.profile.visit_fee_label ?? "");
+    setAvailableThisWeek(org.profile.available_this_week ?? true);
+    setIsolateStorefront(Boolean(org.profile.isolate_storefront));
     setServiceMode(org.profile.service_mode ?? "both");
     setPublicStatus(org.profile.public_status);
     setBrandPrimary(org.settings.brand_primary);
@@ -558,6 +566,10 @@ export function AdminConsole({
         state: stateCode || null,
         latitude,
         longitude,
+        hide_exact_address: hideExactAddress,
+        visit_fee_label: visitFeeLabel.trim() || null,
+        available_this_week: availableThisWeek,
+        isolate_storefront: isolateStorefront,
         service_mode: serviceMode,
         public_status: publicStatus,
       });
@@ -2042,21 +2054,46 @@ export function AdminConsole({
                           Desempenho de {activeOrg.profile.display_name} no Bairro
                         </h2>
                       </div>
-                      <Link
-                        href="/profissionais"
-                        target="_blank"
-                        style={{
-                          padding: "8px 14px",
-                          borderRadius: "9px",
-                          backgroundColor: "#22C55E",
-                          color: "#06120A",
-                          fontWeight: 800,
-                          fontSize: "13px",
-                          textDecoration: "none",
-                        }}
-                      >
-                        🗺️ Ver no Mapa ao Vivo
-                      </Link>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <a
+                          href={`https://wa.me/?text=${encodeURIComponent(
+                            `Olá! Gostou do atendimento da ${activeOrg.profile.display_name}? Se puder, deixe sua indicação rapidinho (leva 15 segundos) para ajudar outros vizinhos a nos encontrarem: ${
+                              typeof window !== "undefined"
+                                ? window.location.origin
+                                : "https://flowsyncapps.com.br"
+                            }/p/${activeOrg.slug}`,
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "9px",
+                            backgroundColor: "rgba(34, 197, 94, 0.16)",
+                            border: "1px solid rgba(34, 197, 94, 0.45)",
+                            color: "#4ADE80",
+                            fontWeight: 700,
+                            fontSize: "13px",
+                            textDecoration: "none",
+                          }}
+                        >
+                          📲 Pedir indicação no WhatsApp
+                        </a>
+                        <Link
+                          href="/profissionais"
+                          target="_blank"
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "9px",
+                            backgroundColor: "#22C55E",
+                            color: "#06120A",
+                            fontWeight: 800,
+                            fontSize: "13px",
+                            textDecoration: "none",
+                          }}
+                        >
+                          🗺️ Ver no Mapa ao Vivo
+                        </Link>
+                      </div>
                     </div>
 
                     <div
@@ -2088,12 +2125,12 @@ export function AdminConsole({
                       </div>
                       <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
                         <div style={{ fontSize: "11px", color: "#94A3B8" }}>Selo no Mapa</div>
-                        <div style={{ fontSize: "15px", fontWeight: 800, marginTop: "4px", color: activeOrg.profile.featured_tier === "featured" ? "#FBBF24" : activeOrg.profile.featured_tier === "indicated" ? "#4ADE80" : "#CBD5E1" }}>
+                        <div style={{ fontSize: "15px", fontWeight: 800, marginTop: "4px", color: activeOrg.profile.featured_tier === "featured" ? "#FBBF24" : activeOrg.profile.featured_tier === "indicated" ? "#60A5FA" : "#CBD5E1" }}>
                           {activeOrg.profile.featured_tier === "featured"
-                            ? "★ DESTAQUE"
+                            ? "★ DESTAQUE • PATROCINADO"
                             : activeOrg.profile.featured_tier === "indicated"
-                              ? "✓ INDICADO"
-                              : "Vitrine Padrão"}
+                              ? "DESTAQUE • PATROCINADO"
+                              : "Vitrine Grátis"}
                         </div>
                       </div>
                     </div>
@@ -2165,6 +2202,17 @@ export function AdminConsole({
                         UF
                         <input type="text" value={stateCode} onChange={(e) => setStateCode(e.target.value)} disabled={!isOrgAdmin} placeholder="Ex.: CE" style={inputStyle} />
                       </label>
+                      <label style={labelStyle}>
+                        Orçamento / Taxa de Visita (opcional)
+                        <input
+                          type="text"
+                          value={visitFeeLabel}
+                          onChange={(e) => setVisitFeeLabel(e.target.value)}
+                          disabled={!isOrgAdmin}
+                          placeholder="Ex.: Orçamento grátis ou Visita R$ 50"
+                          style={inputStyle}
+                        />
+                      </label>
                       <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
                         Bairros que você atende (separe por vírgula — ótimo para quem atende em domicílio)
                         <input
@@ -2176,6 +2224,45 @@ export function AdminConsole({
                           style={inputStyle}
                         />
                       </label>
+                      <div
+                        style={{
+                          gridColumn: "1 / -1",
+                          display: "grid",
+                          gap: "10px",
+                          padding: "12px 14px",
+                          borderRadius: "10px",
+                          backgroundColor: "#F8FAFC",
+                          border: "1px solid #E2E8F0",
+                        }}
+                      >
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                          <input
+                            type="checkbox"
+                            checked={hideExactAddress}
+                            onChange={(e) => setHideExactAddress(e.target.checked)}
+                            disabled={!isOrgAdmin}
+                          />
+                          🛡️ Atendo em domicílio (ocultar minha rua exata — mostrar apenas raio aproximado do bairro no mapa)
+                        </label>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                          <input
+                            type="checkbox"
+                            checked={availableThisWeek}
+                            onChange={(e) => setAvailableThisWeek(e.target.checked)}
+                            disabled={!isOrgAdmin}
+                          />
+                          ✓ Disponível para atendimentos esta semana (exibe selo verde no card do mapa)
+                        </label>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                          <input
+                            type="checkbox"
+                            checked={isolateStorefront}
+                            onChange={(e) => setIsolateStorefront(e.target.checked)}
+                            disabled={!isOrgAdmin}
+                          />
+                          🔒 Blindar minha página própria (ocultar botão &ldquo;Ver no Mapa&rdquo; dentro do meu link para não levar clientes a concorrentes)
+                        </label>
+                      </div>
                       <div style={{ gridColumn: "1 / -1" }}>
                         <LocationPinPicker
                           latitude={latitude}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import type { PublicStorefrontPayload } from "@flowsync/shared-types";
+import type { PublicStorefrontPayload, ReportReason } from "@flowsync/shared-types";
 import { platformApi } from "@/lib/api-client";
 import {
   DIRECTORY_CATEGORIES,
@@ -69,16 +69,27 @@ export function DirectoryExplorer({
   const [indicateTarget, setIndicateTarget] =
     useState<PublicStorefrontPayload | null>(null);
   const [indName, setIndName] = useState("");
+  const [indPhone, setIndPhone] = useState("");
   const [indNeighborhood, setIndNeighborhood] = useState("");
   const [indRating, setIndRating] = useState(5);
   const [indComment, setIndComment] = useState("");
   const [indSubmitting, setIndSubmitting] = useState(false);
   const [indFeedback, setIndFeedback] = useState<string | null>(null);
 
-  // Quick WhatsApp Quote Modal state
+  // Quick WhatsApp Quote Modal state (pre-qualified 3-tap lead)
   const [quoteTarget, setQuoteTarget] =
     useState<PublicStorefrontPayload | null>(null);
+  const [quoteNeighborhood, setQuoteNeighborhood] = useState("");
   const [quoteText, setQuoteText] = useState("");
+  const [quoteNeedsVisit, setQuoteNeedsVisit] = useState<"sim" | "nao">("sim");
+
+  // Report Modal state (CDC / Trust & Safety)
+  const [reportTarget, setReportTarget] =
+    useState<PublicStorefrontPayload | null>(null);
+  const [reportReason, setReportReason] = useState<ReportReason>("wrong_info");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
 
   // Unique neighborhood/city areas available in current businesses
   const areaOptions = useMemo(() => {
@@ -187,13 +198,14 @@ export function DirectoryExplorer({
 
   async function handleSubmitIndication(e: React.FormEvent) {
     e.preventDefault();
-    if (!indicateTarget || !indName.trim()) return;
+    if (!indicateTarget || !indName.trim() || !indPhone.trim()) return;
 
     setIndSubmitting(true);
     setIndFeedback(null);
     try {
       const res = await platformApi.addBusinessIndication(indicateTarget.slug, {
         author_name: indName.trim(),
+        author_phone: indPhone.trim(),
         author_neighborhood: indNeighborhood.trim() || null,
         rating: indRating,
         comment: indComment.trim() || null,
@@ -212,10 +224,11 @@ export function DirectoryExplorer({
             : b,
         ),
       );
-      setIndFeedback("Indicação registrada! Obrigado por ajudar seus vizinhos.");
+      setIndFeedback("Indicação verificada e registrada! Obrigado por ajudar seus vizinhos.");
       setTimeout(() => {
         setIndicateTarget(null);
         setIndName("");
+        setIndPhone("");
         setIndNeighborhood("");
         setIndRating(5);
         setIndComment("");
@@ -232,6 +245,32 @@ export function DirectoryExplorer({
     }
   }
 
+  async function handleSubmitReport(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reportTarget) return;
+    setReportSubmitting(true);
+    setReportFeedback(null);
+    try {
+      await platformApi.createBusinessReport(reportTarget.slug, {
+        reason: reportReason,
+        details: reportDetails.trim() || null,
+      });
+      setReportFeedback("Denúncia registrada. Nossa moderação vai analisar rapidamente.");
+      setTimeout(() => {
+        setReportTarget(null);
+        setReportReason("wrong_info");
+        setReportDetails("");
+        setReportFeedback(null);
+      }, 1300);
+    } catch (err) {
+      setReportFeedback(
+        err instanceof Error ? err.message : "Erro ao enviar denúncia.",
+      );
+    } finally {
+      setReportSubmitting(false);
+    }
+  }
+
   function handleSendWhatsAppQuote(e: React.FormEvent) {
     e.preventDefault();
     if (!quoteTarget) return;
@@ -240,13 +279,16 @@ export function DirectoryExplorer({
 
     void platformApi.recordWhatsappContactClick(quoteTarget.slug).catch(() => {});
 
-    const detail = quoteText.trim()
-      ? `\n\nPreciso de: ${quoteText.trim()}`
-      : "";
-    const msg = `Olá, ${quoteTarget.display_name}! Encontrei seu perfil no mapa do FlowSyncApps e gostaria de pedir um orçamento.${detail}`;
-    const url = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+    const lines = [
+      `Olá, ${quoteTarget.display_name}! Encontrei seu perfil no mapa do FlowSyncApps e gostaria de pedir um orçamento.`,
+      quoteNeighborhood.trim() ? `• Bairro: ${quoteNeighborhood.trim()}` : null,
+      quoteText.trim() ? `• Serviço / Defeito: ${quoteText.trim()}` : null,
+      `• Precisa de visita ou retirada em domicílio? ${quoteNeedsVisit === "sim" ? "Sim" : "Não"}`,
+    ].filter(Boolean);
+    const url = `https://wa.me/${digits}?text=${encodeURIComponent(lines.join("\n"))}`;
     window.open(url, "_blank", "noopener,noreferrer");
     setQuoteTarget(null);
+    setQuoteNeighborhood("");
     setQuoteText("");
   }
 
@@ -673,30 +715,47 @@ export function DirectoryExplorer({
                               style={{
                                 fontSize: "10px",
                                 fontWeight: 800,
-                                letterSpacing: "0.06em",
+                                letterSpacing: "0.05em",
                                 padding: "4px 8px",
                                 borderRadius: "6px",
                                 backgroundColor: "rgba(245, 158, 11, 0.18)",
                                 color: "#FBBF24",
                               }}
+                              title="Espaço impulsionado pelo estabelecimento"
                             >
-                              ★ DESTAQUE
+                              ★ DESTAQUE • PATROCINADO
                             </span>
                           ) : isIndicated ? (
                             <span
                               style={{
                                 fontSize: "10px",
                                 fontWeight: 800,
-                                letterSpacing: "0.06em",
+                                letterSpacing: "0.05em",
                                 padding: "4px 8px",
                                 borderRadius: "6px",
-                                backgroundColor: "rgba(34, 197, 94, 0.18)",
+                                backgroundColor: "rgba(59, 130, 246, 0.18)",
+                                color: "#60A5FA",
+                              }}
+                              title="Espaço impulsionado pelo estabelecimento"
+                            >
+                              DESTAQUE • PATROCINADO
+                            </span>
+                          ) : null}
+
+                          {(biz.indications_count ?? 0) > 0 ? (
+                            <span
+                              style={{
+                                fontSize: "11px",
+                                fontWeight: 700,
+                                padding: "3px 8px",
+                                borderRadius: "6px",
+                                backgroundColor: "rgba(34, 197, 94, 0.16)",
                                 color: "#4ADE80",
                               }}
                             >
-                              ✓ INDICADO
+                              👍 INDICADO POR VIZINHOS • ★ {(biz.rating_avg || 5).toFixed(1)} ({biz.indications_count})
                             </span>
-                          ) : (
+                          ) : !isFeatured && !isIndicated ? (
                             <span
                               style={{
                                 fontSize: "11px",
@@ -709,26 +768,7 @@ export function DirectoryExplorer({
                             >
                               {catMeta?.emoji} {catMeta?.label ?? biz.business_category}
                             </span>
-                          )}
-
-                          {(biz.indications_count ?? 0) > 0 && (
-                            <span
-                              style={{
-                                fontSize: "12px",
-                                fontWeight: 700,
-                                color: "#FBBF24",
-                              }}
-                            >
-                              ★ {(biz.rating_avg || 5).toFixed(1)}{" "}
-                              <span style={{ color: "#94A3B8", fontWeight: 500 }}>
-                                ({biz.indications_count}{" "}
-                                {biz.indications_count === 1
-                                  ? "indicação"
-                                  : "indicações"}
-                                )
-                              </span>
-                            </span>
-                          )}
+                          ) : null}
                         </div>
 
                         {distanceKm !== null && (
@@ -822,26 +862,68 @@ export function DirectoryExplorer({
                         </p>
                       )}
 
-                      {/* Served neighborhoods chips */}
-                      {(biz.service_neighborhoods?.length ?? 0) > 0 && (
-                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                          {biz.service_neighborhoods!.slice(0, 3).map((nb) => (
-                            <span
-                              key={nb}
-                              style={{
-                                fontSize: "11px",
-                                color: "#94A3B8",
-                                backgroundColor: "#0B1014",
-                                border: "1px solid rgba(148, 163, 184, 0.14)",
-                                padding: "3px 8px",
-                                borderRadius: "999px",
-                              }}
-                            >
-                              {nb}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      {/* Practical local hiring signals (beats Google Maps) */}
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        {biz.available_this_week !== false && (
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              color: "#4ADE80",
+                              backgroundColor: "rgba(34, 197, 94, 0.1)",
+                              border: "1px solid rgba(34, 197, 94, 0.25)",
+                              padding: "3px 8px",
+                              borderRadius: "999px",
+                            }}
+                          >
+                            ✓ Disponível esta semana
+                          </span>
+                        )}
+                        {biz.visit_fee_label && (
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: 600,
+                              color: "#38BDF8",
+                              backgroundColor: "rgba(56, 189, 248, 0.1)",
+                              border: "1px solid rgba(56, 189, 248, 0.25)",
+                              padding: "3px 8px",
+                              borderRadius: "999px",
+                            }}
+                          >
+                            💬 {biz.visit_fee_label}
+                          </span>
+                        )}
+                        {biz.hide_exact_address && (
+                          <span
+                            style={{
+                              fontSize: "11px",
+                              color: "#94A3B8",
+                              backgroundColor: "#0B1014",
+                              border: "1px solid rgba(148, 163, 184, 0.14)",
+                              padding: "3px 8px",
+                              borderRadius: "999px",
+                            }}
+                          >
+                            🛡️ Atende em domicílio
+                          </span>
+                        )}
+                        {(biz.service_neighborhoods ?? []).slice(0, 3).map((nb) => (
+                          <span
+                            key={nb}
+                            style={{
+                              fontSize: "11px",
+                              color: "#94A3B8",
+                              backgroundColor: "#0B1014",
+                              border: "1px solid rgba(148, 163, 184, 0.14)",
+                              padding: "3px 8px",
+                              borderRadius: "999px",
+                            }}
+                          >
+                            {nb}
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Action buttons */}
@@ -917,6 +999,28 @@ export function DirectoryExplorer({
                         title="Indicar este profissional para vizinhos"
                       >
                         👍 Indicar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setReportTarget(biz);
+                          setReportFeedback(null);
+                        }}
+                        style={{
+                          padding: "10px 9px",
+                          borderRadius: "10px",
+                          border: "1px solid rgba(148, 163, 184, 0.14)",
+                          backgroundColor: "transparent",
+                          color: "#64748B",
+                          fontSize: "12px",
+                          cursor: "pointer",
+                        }}
+                        title="Denunciar perfil ou avaliação irregular"
+                        aria-label={`Denunciar ${biz.display_name}`}
+                      >
+                        🚩
                       </button>
                     </div>
                   </article>
@@ -1021,6 +1125,29 @@ export function DirectoryExplorer({
                   fontSize: "14px",
                 }}
               />
+
+              <div>
+                <input
+                  type="tel"
+                  required
+                  value={indPhone}
+                  onChange={(e) => setIndPhone(e.target.value)}
+                  placeholder="Seu WhatsApp com DDD (ex.: 85 99999-0000)"
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "11px 13px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(148, 163, 184, 0.22)",
+                    backgroundColor: "#0B1014",
+                    color: "#FFFFFF",
+                    fontSize: "14px",
+                  }}
+                />
+                <span style={{ display: "block", fontSize: "11px", color: "#94A3B8", marginTop: "4px" }}>
+                  🔒 Usado apenas como antifraude (1 indicação por número). Nunca aparece publicamente e não enviamos spam.
+                </span>
+              </div>
 
               <input
                 type="text"
@@ -1130,14 +1257,30 @@ export function DirectoryExplorer({
               </button>
             </div>
             <p style={{ margin: 0, fontSize: "13px", color: "#94A3B8" }}>
-              Descreva em poucas palavras o serviço e fale direto no WhatsApp do profissional.
+              Responda 3 itens rápidos para receber um orçamento mais preciso direto no WhatsApp:
             </p>
-            <form onSubmit={handleSendWhatsAppQuote} style={{ display: "grid", gap: "12px" }}>
+            <form onSubmit={handleSendWhatsAppQuote} style={{ display: "grid", gap: "10px" }}>
+              <input
+                type="text"
+                required
+                value={quoteNeighborhood}
+                onChange={(e) => setQuoteNeighborhood(e.target.value)}
+                placeholder="1. Qual é o seu bairro?"
+                style={{
+                  padding: "11px 13px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(148, 163, 184, 0.22)",
+                  backgroundColor: "#0B1014",
+                  color: "#FFFFFF",
+                  fontSize: "14px",
+                }}
+              />
               <textarea
                 rows={3}
+                required
                 value={quoteText}
                 onChange={(e) => setQuoteText(e.target.value)}
-                placeholder="Ex.: Preciso consertar uma TV 50 polegadas / trocar 3 tomadas / assentar piso na cozinha..."
+                placeholder="2. O que você precisa? (ex.: TV Samsung 50'' sem imagem / trocar 3 tomadas / assentar piso)"
                 style={{
                   padding: "11px 13px",
                   borderRadius: "10px",
@@ -1148,6 +1291,37 @@ export function DirectoryExplorer({
                   resize: "none",
                 }}
               />
+              <label style={{ fontSize: "13px", color: "#CBD5E1", display: "grid", gap: "6px" }}>
+                3. Precisa de visita ou retirada em domicílio?
+                <div style={{ display: "flex", gap: "8px" }}>
+                  {(["sim", "nao"] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setQuoteNeedsVisit(opt)}
+                      style={{
+                        flex: 1,
+                        padding: "9px",
+                        borderRadius: "9px",
+                        border:
+                          quoteNeedsVisit === opt
+                            ? "1.5px solid #22C55E"
+                            : "1px solid rgba(148, 163, 184, 0.22)",
+                        backgroundColor:
+                          quoteNeedsVisit === opt
+                            ? "rgba(34, 197, 94, 0.16)"
+                            : "#0B1014",
+                        color: "#FFFFFF",
+                        fontWeight: 700,
+                        fontSize: "13px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {opt === "sim" ? "Sim, no meu endereço" : "Não, levo até o local"}
+                    </button>
+                  ))}
+                </div>
+              </label>
               <button
                 type="submit"
                 style={{
@@ -1161,12 +1335,132 @@ export function DirectoryExplorer({
                   cursor: "pointer",
                 }}
               >
-                Enviar no WhatsApp agora
+                Enviar orçamento no WhatsApp agora
+              </button>
+              <p style={{ margin: 0, fontSize: "11px", color: "#64748B", lineHeight: 1.45 }}>
+                Aviso: o FlowSyncApps apenas conecta você ao profissional. Negociação, execução e pagamento são combinados diretamente com o prestador.
+              </p>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Denunciar Perfil / Avaliação (CDC / Trust & Safety) */}
+      {reportTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            backgroundColor: "rgba(0, 0, 0, 0.72)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+          onClick={() => setReportTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "430px",
+              borderRadius: "20px",
+              backgroundColor: "#131A20",
+              border: "1px solid rgba(239, 68, 68, 0.35)",
+              padding: "22px",
+              color: "#F8FAFC",
+              display: "grid",
+              gap: "12px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, fontSize: "17px" }}>
+                🚩 Denunciar — {reportTarget.display_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportTarget(null)}
+                style={{ background: "transparent", border: "none", color: "#94A3B8", fontSize: "18px", cursor: "pointer" }}
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSubmitReport} style={{ display: "grid", gap: "10px" }}>
+              <select
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value as ReportReason)}
+                style={{
+                  padding: "11px 13px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(148, 163, 184, 0.22)",
+                  backgroundColor: "#0B1014",
+                  color: "#FFFFFF",
+                  fontSize: "14px",
+                }}
+              >
+                <option value="wrong_info">Telefone ou dados incorretos</option>
+                <option value="fake_review">Suspeita de indicação falsa</option>
+                <option value="scam">Suspeita de golpe ou cobrança indevida</option>
+                <option value="offensive">Conteúdo ofensivo</option>
+                <option value="other">Outro motivo</option>
+              </select>
+              <textarea
+                rows={3}
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                placeholder="Descreva rapidamente o que aconteceu (opcional)..."
+                style={{
+                  padding: "11px 13px",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(148, 163, 184, 0.22)",
+                  backgroundColor: "#0B1014",
+                  color: "#FFFFFF",
+                  fontSize: "14px",
+                  resize: "none",
+                }}
+              />
+              {reportFeedback && (
+                <div style={{ fontSize: "13px", color: "#4ADE80", fontWeight: 600 }}>
+                  {reportFeedback}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={reportSubmitting}
+                style={{
+                  padding: "11px",
+                  borderRadius: "10px",
+                  border: "none",
+                  backgroundColor: "#EF4444",
+                  color: "#FFFFFF",
+                  fontWeight: 700,
+                  fontSize: "14px",
+                  cursor: reportSubmitting ? "wait" : "pointer",
+                }}
+              >
+                {reportSubmitting ? "Enviando..." : "Enviar denúncia"}
               </button>
             </form>
           </div>
         </div>
       )}
+
+      {/* Platform transparency & legal disclaimer */}
+      <p
+        style={{
+          margin: "4px 0 0",
+          fontSize: "12px",
+          color: "#64748B",
+          lineHeight: 1.5,
+          textAlign: "center",
+        }}
+      >
+        Transparência: perfis com etiqueta <strong>Patrocinado</strong> são espaços de destaque contratados. O selo{" "}
+        <strong>Indicado por vizinhos</strong> vem exclusivamente de avaliações verificadas por telefone. O FlowSyncApps atua como guia de descoberta local — negociação e pagamento ocorrem diretamente com o profissional.
+      </p>
     </div>
   );
 }

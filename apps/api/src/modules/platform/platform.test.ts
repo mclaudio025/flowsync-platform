@@ -306,38 +306,50 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     expect(seededCat.professionals.length).toBe(1);
     expect(seededOrgId).toBeTruthy();
 
-    // MAP GEO + NEIGHBORHOOD + INDICATIONS + WHATSAPP CONTACT CLICK
+    // MAP GEO + NEIGHBORHOOD + LGPD PRIVACY + ANTI-FRAUD INDICATIONS + REPORT + WHATSAPP CLICK
     const geoUpdate = await app.inject({
       method: "PATCH",
       url: `/api/v1/organizations/${seededOrgId}/profile`,
       headers: { authorization: `Bearer ${ownerA.token}` },
       payload: {
+        address_line: "Rua Privada da Diarista, 999",
         neighborhood: "Meireles",
         service_neighborhoods: ["Meireles", "Aldeota"],
-        latitude: -3.729,
-        longitude: -38.498,
+        latitude: -3.729123,
+        longitude: -38.498765,
+        hide_exact_address: true,
+        visit_fee_label: "Orçamento grátis",
+        available_this_week: true,
         service_mode: "both",
       },
     });
     expect(geoUpdate.statusCode).toBe(200);
     expect(geoUpdate.json().data.profile.neighborhood).toBe("Meireles");
-    expect(geoUpdate.json().data.profile.latitude).toBe(-3.729);
+    expect(geoUpdate.json().data.profile.hide_exact_address).toBe(true);
 
     const byNeighborhood = await app.inject({
       method: "GET",
       url: "/api/v1/public/directory?neighborhood=Aldeota",
     });
     expect(byNeighborhood.statusCode).toBe(200);
-    const nbSlugs = byNeighborhood
+    const mariaPublic = byNeighborhood
       .json()
-      .data.businesses.map((b: { slug: string }) => b.slug);
-    expect(nbSlugs).toContain("maria-diarista-express");
+      .data.businesses.find(
+        (b: { slug: string }) => b.slug === "maria-diarista-express",
+      );
+    expect(mariaPublic).toBeTruthy();
+    // LGPD: home street address must NEVER leak when hide_exact_address=true
+    expect(mariaPublic.address_line).toBeNull();
+    expect(mariaPublic.hide_exact_address).toBe(true);
+    expect(mariaPublic.latitude).toBe(-3.73);
+    expect(mariaPublic.visit_fee_label).toBe("Orçamento grátis");
 
     const addInd = await app.inject({
       method: "POST",
       url: "/api/v1/public/businesses/maria-diarista-express/indications",
       payload: {
         author_name: "Ana Vizinha",
+        author_phone: "(85) 99123-4567",
         author_neighborhood: "Meireles",
         rating: 5,
         comment: "Limpeza impecável e pontual!",
@@ -347,6 +359,29 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     expect(addInd.json().data.indications_count).toBe(1);
     expect(addInd.json().data.rating_avg).toBe(5);
     expect(addInd.json().data.highlight_quote).toBe("Limpeza impecável e pontual!");
+
+    // Anti-fraud: same WhatsApp number cannot vote twice on the same business
+    const duplicateInd = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/indications",
+      payload: {
+        author_name: "Ana Vizinha Fake",
+        author_phone: "85991234567",
+        rating: 5,
+      },
+    });
+    expect(duplicateInd.statusCode).toBe(409);
+
+    const reportRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/report",
+      payload: {
+        reason: "wrong_info",
+        details: "Telefone desatualizado.",
+      },
+    });
+    expect(reportRes.statusCode).toBe(201);
+    expect(reportRes.json().data.status).toBe("open");
 
     const clickRes = await app.inject({
       method: "POST",

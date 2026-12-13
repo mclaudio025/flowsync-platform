@@ -20,6 +20,10 @@ export interface ResolvedTenantStorefront {
   serviceNeighborhoods?: string[];
   latitude?: number | null;
   longitude?: number | null;
+  hideExactAddress?: boolean;
+  visitFeeLabel?: string | null;
+  availableThisWeek?: boolean;
+  isolateStorefront?: boolean;
   serviceMode?: ServiceMode;
   featuredTier?: FeaturedTier;
   indicationsCount?: number;

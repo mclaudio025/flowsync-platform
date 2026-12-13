@@ -5,6 +5,7 @@ import type {
   BusinessIndication,
   BusinessProfile,
   CreateBusinessIndicationRequest,
+  CreateBusinessReportRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -64,6 +65,14 @@ export class InMemoryPlatformRepository implements PlatformRepository {
   private readonly domains = new Map<string, OrganizationDomain>();
   private readonly domainsByName = new Map<string, string>();
   private readonly indications = new Map<string, BusinessIndication[]>();
+  private readonly indicationPhoneHashes = new Map<string, Set<string>>();
+  private readonly reports: Array<{
+    id: string;
+    organization_id: string;
+    reason: string;
+    details: string | null;
+    created_at: string;
+  }> = [];
   private readonly auditLogs: AuditLogEntry[] = [];
 
   constructor(options?: { baseDomain?: string; seedDemo?: boolean }) {
@@ -118,6 +127,10 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       state: "CE",
       latitude: -3.7327,
       longitude: -38.5067,
+      hide_exact_address: false,
+      visit_fee_label: "Agendamento grátis",
+      available_this_week: true,
+      isolate_storefront: true,
       service_mode: "booking",
       featured_tier: "featured",
       indications_count: 42,
@@ -201,6 +214,10 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       state: "CE",
       latitude: -3.7261,
       longitude: -38.4975,
+      hide_exact_address: false,
+      visit_fee_label: "Avaliação grátis",
+      available_this_week: true,
+      isolate_storefront: false,
       service_mode: "booking",
       featured_tier: "indicated",
       indications_count: 28,
@@ -333,6 +350,10 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       state: input.state ?? null,
       latitude: input.latitude ?? null,
       longitude: input.longitude ?? null,
+      hide_exact_address: false,
+      visit_fee_label: null,
+      available_this_week: true,
+      isolate_storefront: false,
       service_mode: input.service_mode ?? "both",
       featured_tier: "free",
       indications_count: 0,
@@ -766,6 +787,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
   async addBusinessIndication(
     slug: string,
     input: CreateBusinessIndicationRequest,
+    _meta?: { ipHash?: string | null },
   ): Promise<{
     indication: BusinessIndication;
     indications_count: number;
@@ -781,6 +803,23 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     if (!profile || !profile.public_status) {
       throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
     }
+
+    const phoneDigits = input.author_phone.replace(/\D/g, "");
+    const phoneHash = crypto
+      .createHash("sha256")
+      .update(`${orgId}:${phoneDigits}`)
+      .digest("hex");
+
+    const seenPhones = this.indicationPhoneHashes.get(orgId) ?? new Set<string>();
+    if (seenPhones.has(phoneHash)) {
+      throw new PlatformError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Este número de WhatsApp já enviou uma indicação para este profissional.",
+      );
+    }
+    seenPhones.add(phoneHash);
+    this.indicationPhoneHashes.set(orgId, seenPhones);
 
     const indication: BusinessIndication = {
       id: crypto.randomUUID(),
@@ -823,6 +862,25 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       reviews_count: newReviewsCount,
       highlight_quote: newQuote,
     };
+  }
+
+  async createBusinessReport(
+    slug: string,
+    input: CreateBusinessReportRequest,
+  ): Promise<{ id: string; status: string }> {
+    const orgId = this.orgsBySlug.get(slug.trim().toLowerCase());
+    if (!orgId) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+    const id = crypto.randomUUID();
+    this.reports.push({
+      id,
+      organization_id: orgId,
+      reason: input.reason,
+      details: input.details?.trim() || null,
+      created_at: new Date().toISOString(),
+    });
+    return { id, status: "open" };
   }
 
   async recordWhatsappContactClick(
@@ -888,6 +946,20 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     if (!org || !profile || !settings) return undefined;
     if (org.status !== "active" || !profile.public_status) return undefined;
 
+    const hideAddress = Boolean(profile.hide_exact_address);
+    const publicLat =
+      typeof profile.latitude === "number"
+        ? hideAddress
+          ? Number(profile.latitude.toFixed(2))
+          : profile.latitude
+        : null;
+    const publicLng =
+      typeof profile.longitude === "number"
+        ? hideAddress
+          ? Number(profile.longitude.toFixed(2))
+          : profile.longitude
+        : null;
+
     return {
       organization_id: org.id,
       slug: org.slug,
@@ -895,13 +967,17 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       description: profile.description,
       business_category: profile.business_category,
       phone: profile.phone,
-      address_line: profile.address_line,
+      address_line: hideAddress ? null : profile.address_line,
       neighborhood: profile.neighborhood ?? null,
       service_neighborhoods: profile.service_neighborhoods ?? [],
       city: profile.city,
       state: profile.state,
-      latitude: profile.latitude ?? null,
-      longitude: profile.longitude ?? null,
+      latitude: publicLat,
+      longitude: publicLng,
+      hide_exact_address: hideAddress,
+      visit_fee_label: profile.visit_fee_label ?? null,
+      available_this_week: profile.available_this_week ?? true,
+      isolate_storefront: Boolean(profile.isolate_storefront),
       service_mode: profile.service_mode ?? "both",
       featured_tier: profile.featured_tier ?? "free",
       indications_count: profile.indications_count ?? 0,

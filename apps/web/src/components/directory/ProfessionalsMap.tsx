@@ -194,34 +194,54 @@ export function ProfessionalsMap({
       });
 
       const badgeHtml = isFeatured
-        ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;">★ DESTAQUE</span>`
+        ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;">★ DESTAQUE • PATROCINADO</span>`
         : isIndicated
-          ? `<span style="background:#DCFCE7;color:#166534;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;">✓ INDICADO</span>`
+          ? `<span style="background:#DBEAFE;color:#1E40AF;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;">PATROCINADO</span>`
           : "";
 
       const ratingHtml =
         (biz.indications_count ?? 0) > 0
-          ? `<div style="font-size:12px;color:#475569;margin-top:4px;">★ ${(biz.rating_avg || 5).toFixed(1)} • ${biz.indications_count} indicações</div>`
+          ? `<div style="font-size:12px;color:#15803D;font-weight:600;margin-top:4px;">👍 Indicado por ${biz.indications_count} ${biz.indications_count === 1 ? "vizinho" : "vizinhos"} (★ ${(biz.rating_avg || 5).toFixed(1)})</div>`
           : "";
 
       const locationText = [biz.neighborhood, biz.city]
         .filter(Boolean)
         .join(" • ");
 
+      const areaNote = biz.hide_exact_address
+        ? `<div style="font-size:11px;color:#0F766E;margin-top:2px;">🛡️ Atendimento em domicílio (área aproximada)</div>`
+        : "";
+
+      const visitFeeHtml = biz.visit_fee_label
+        ? `<div style="font-size:11px;color:#475569;margin-top:2px;">💬 ${escapeHtml(biz.visit_fee_label)}</div>`
+        : "";
+
       const popupHtml = `
-        <div style="min-width:190px;font-family:Inter,system-ui,sans-serif;">
+        <div style="min-width:205px;font-family:Inter,system-ui,sans-serif;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             ${badgeHtml}
             <span style="font-size:11px;color:#64748B;font-weight:600;">${escapeHtml(catMeta?.label ?? biz.business_category)}</span>
           </div>
           <div style="font-weight:700;font-size:14px;color:#0F172A;">${escapeHtml(biz.display_name)}</div>
           ${locationText ? `<div style="font-size:12px;color:#64748B;margin-top:2px;">📍 ${escapeHtml(locationText)}</div>` : ""}
+          ${areaNote}
+          ${visitFeeHtml}
           ${ratingHtml}
           <div style="margin-top:8px;display:flex;gap:6px;">
             <a href="/p/${encodeURIComponent(biz.slug)}" style="display:inline-block;background:#16A34A;color:#FFFFFF;padding:6px 10px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;">Ver Perfil</a>
           </div>
         </div>
       `;
+
+      if (biz.hide_exact_address) {
+        L.circle([lat, lng], {
+          radius: 650,
+          color: pinColor,
+          weight: 1.5,
+          fillColor: pinColor,
+          fillOpacity: 0.14,
+        }).addTo(layer);
+      }
 
       const marker = L.marker([lat, lng], {
         icon,

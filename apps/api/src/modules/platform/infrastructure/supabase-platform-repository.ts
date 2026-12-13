@@ -6,6 +6,7 @@ import type {
   BusinessIndication,
   BusinessProfile,
   CreateBusinessIndicationRequest,
+  CreateBusinessReportRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -754,6 +755,20 @@ export class SupabasePlatformRepository implements PlatformRepository {
 
       const rawPreset = (settings.settings as Record<string, unknown> | null)
         ?.theme_preset;
+      const hideAddress = Boolean(profile.hide_exact_address);
+      const publicLat =
+        typeof profile.latitude === "number"
+          ? hideAddress
+            ? Number(profile.latitude.toFixed(2))
+            : profile.latitude
+          : null;
+      const publicLng =
+        typeof profile.longitude === "number"
+          ? hideAddress
+            ? Number(profile.longitude.toFixed(2))
+            : profile.longitude
+          : null;
+
       const sf: PublicStorefrontPayload = {
         organization_id: orgId,
         slug: org.slug as string,
@@ -761,13 +776,17 @@ export class SupabasePlatformRepository implements PlatformRepository {
         description: profile.description ?? null,
         business_category: profile.business_category,
         phone: profile.phone ?? null,
-        address_line: profile.address_line ?? null,
+        address_line: hideAddress ? null : profile.address_line ?? null,
         neighborhood: profile.neighborhood ?? null,
         service_neighborhoods: profile.service_neighborhoods ?? [],
         city: profile.city ?? null,
         state: profile.state ?? null,
-        latitude: profile.latitude ?? null,
-        longitude: profile.longitude ?? null,
+        latitude: publicLat,
+        longitude: publicLng,
+        hide_exact_address: hideAddress,
+        visit_fee_label: profile.visit_fee_label ?? null,
+        available_this_week: profile.available_this_week ?? true,
+        isolate_storefront: Boolean(profile.isolate_storefront),
         service_mode: profile.service_mode ?? "both",
         featured_tier: profile.featured_tier ?? "free",
         indications_count: profile.indications_count ?? 0,
@@ -845,6 +864,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
   async addBusinessIndication(
     slug: string,
     input: CreateBusinessIndicationRequest,
+    meta?: { ipHash?: string | null },
   ): Promise<{
     indication: BusinessIndication;
     indications_count: number;
@@ -875,6 +895,27 @@ export class SupabasePlatformRepository implements PlatformRepository {
       throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
     }
 
+    const phoneDigits = input.author_phone.replace(/\D/g, "");
+    const phoneHash = crypto
+      .createHash("sha256")
+      .update(`${orgId}:${phoneDigits}`)
+      .digest("hex");
+
+    const { data: existingVote } = await this.clients.admin
+      .from("business_indications")
+      .select("id")
+      .eq("organization_id", orgId)
+      .eq("author_phone_hash", phoneHash)
+      .maybeSingle();
+
+    if (existingVote) {
+      throw new PlatformError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "Este número de WhatsApp já enviou uma indicação para este profissional.",
+      );
+    }
+
     const profile = this.normalizeProfileRow(rawProfile as Record<string, unknown>);
     const { data: inserted, error: insertErr } = await this.clients.admin
       .from("business_indications")
@@ -884,15 +925,20 @@ export class SupabasePlatformRepository implements PlatformRepository {
         author_neighborhood: input.author_neighborhood?.trim() || null,
         rating: input.rating,
         comment: input.comment?.trim() || null,
+        author_phone_hash: phoneHash,
+        ip_hash: meta?.ipHash ?? null,
       })
-      .select("*")
+      .select("id, organization_id, author_name, author_neighborhood, rating, comment, created_at")
       .single();
 
     if (insertErr || !inserted) {
+      const isUnique = insertErr?.code === "23505";
       throw new PlatformError(
-        500,
-        "INTERNAL_ERROR",
-        insertErr?.message ?? "Não foi possível registrar a indicação.",
+        isUnique ? 409 : 500,
+        isUnique ? "IDEMPOTENCY_CONFLICT" : "INTERNAL_ERROR",
+        isUnique
+          ? "Este número de WhatsApp já enviou uma indicação para este profissional."
+          : insertErr?.message ?? "Não foi possível registrar a indicação.",
       );
     }
 
@@ -926,6 +972,43 @@ export class SupabasePlatformRepository implements PlatformRepository {
       reviews_count: newReviewsCount,
       highlight_quote: newQuote,
     };
+  }
+
+  async createBusinessReport(
+    slug: string,
+    input: CreateBusinessReportRequest,
+  ): Promise<{ id: string; status: string }> {
+    const { data: org } = await this.clients.admin
+      .from("organizations")
+      .select("id")
+      .eq("slug", slug.trim().toLowerCase())
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (!org) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não encontrado.");
+    }
+
+    const { data, error } = await this.clients.admin
+      .from("business_reports")
+      .insert({
+        organization_id: org.id,
+        reason: input.reason,
+        details: input.details?.trim() || null,
+        reporter_contact: input.reporter_contact?.trim() || null,
+      })
+      .select("id, status")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(
+        500,
+        "INTERNAL_ERROR",
+        error?.message ?? "Não foi possível registrar a denúncia.",
+      );
+    }
+
+    return { id: data.id as string, status: data.status as string };
   }
 
   async recordWhatsappContactClick(
@@ -1062,6 +1145,20 @@ export class SupabasePlatformRepository implements PlatformRepository {
     const rawPreset = (settings.settings as Record<string, unknown> | null)
       ?.theme_preset;
 
+    const hideAddress = Boolean(normalized.hide_exact_address);
+    const publicLat =
+      typeof normalized.latitude === "number"
+        ? hideAddress
+          ? Number(normalized.latitude.toFixed(2))
+          : normalized.latitude
+        : null;
+    const publicLng =
+      typeof normalized.longitude === "number"
+        ? hideAddress
+          ? Number(normalized.longitude.toFixed(2))
+          : normalized.longitude
+        : null;
+
     return {
       organization_id: orgId,
       slug,
@@ -1069,13 +1166,17 @@ export class SupabasePlatformRepository implements PlatformRepository {
       description: normalized.description ?? null,
       business_category: normalized.business_category,
       phone: normalized.phone ?? null,
-      address_line: normalized.address_line ?? null,
+      address_line: hideAddress ? null : normalized.address_line ?? null,
       neighborhood: normalized.neighborhood ?? null,
       service_neighborhoods: normalized.service_neighborhoods ?? [],
       city: normalized.city ?? null,
       state: normalized.state ?? null,
-      latitude: normalized.latitude ?? null,
-      longitude: normalized.longitude ?? null,
+      latitude: publicLat,
+      longitude: publicLng,
+      hide_exact_address: hideAddress,
+      visit_fee_label: normalized.visit_fee_label ?? null,
+      available_this_week: normalized.available_this_week ?? true,
+      isolate_storefront: Boolean(normalized.isolate_storefront),
       service_mode: normalized.service_mode ?? "both",
       featured_tier: normalized.featured_tier ?? "free",
       indications_count: normalized.indications_count ?? 0,
@@ -1135,6 +1236,11 @@ export class SupabasePlatformRepository implements PlatformRepository {
           : row.longitude !== null && row.longitude !== undefined
             ? Number(row.longitude)
             : null,
+      hide_exact_address: Boolean(row.hide_exact_address),
+      visit_fee_label: (row.visit_fee_label as string | null) ?? null,
+      available_this_week:
+        row.available_this_week === undefined ? true : Boolean(row.available_this_week),
+      isolate_storefront: Boolean(row.isolate_storefront),
       service_mode,
       featured_tier,
       indications_count: Number(row.indications_count ?? 0) || 0,

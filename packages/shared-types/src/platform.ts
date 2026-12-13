@@ -97,6 +97,10 @@ export const BusinessProfileSchema = z.object({
   state: z.string().nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
+  hide_exact_address: z.boolean().default(false),
+  visit_fee_label: z.string().nullable().optional(),
+  available_this_week: z.boolean().default(true),
+  isolate_storefront: z.boolean().default(false),
   service_mode: ServiceModeSchema.default("both"),
   featured_tier: FeaturedTierSchema.default("free"),
   indications_count: z.number().int().nonnegative().default(0),
@@ -124,6 +128,10 @@ export const UpdateBusinessProfileRequestSchema = z.object({
   state: z.string().trim().max(40).nullable().optional(),
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
+  hide_exact_address: z.boolean().optional(),
+  visit_fee_label: z.string().trim().max(80).nullable().optional(),
+  available_this_week: z.boolean().optional(),
+  isolate_storefront: z.boolean().optional(),
   service_mode: ServiceModeSchema.optional(),
   website_url: z.string().trim().url().nullable().optional(),
   logo_url: z.string().trim().url().nullable().optional(),
@@ -150,12 +158,40 @@ export const CreateBusinessIndicationRequestSchema = z.object({
     .trim()
     .min(2, "Informe seu nome (mínimo 2 caracteres).")
     .max(80),
+  author_phone: z
+    .string()
+    .trim()
+    .refine(
+      (val) => {
+        const digits = val.replace(/\D/g, "");
+        return digits.length >= 10 && digits.length <= 13;
+      },
+      "Informe seu WhatsApp com DDD (usado apenas para antifraude, 1 indicação por número).",
+    ),
   author_neighborhood: z.string().trim().max(80).nullable().optional(),
   rating: z.number().int().min(1).max(5).default(5),
   comment: z.string().trim().max(240).nullable().optional(),
 });
 export type CreateBusinessIndicationRequest = z.infer<
   typeof CreateBusinessIndicationRequestSchema
+>;
+
+export const ReportReasonSchema = z.enum([
+  "fake_review",
+  "scam",
+  "wrong_info",
+  "offensive",
+  "other",
+]);
+export type ReportReason = z.infer<typeof ReportReasonSchema>;
+
+export const CreateBusinessReportRequestSchema = z.object({
+  reason: ReportReasonSchema,
+  details: z.string().trim().max(500).nullable().optional(),
+  reporter_contact: z.string().trim().max(120).nullable().optional(),
+});
+export type CreateBusinessReportRequest = z.infer<
+  typeof CreateBusinessReportRequestSchema
 >;
 
 export const OrganizationSettingsSchema = z.object({
@@ -265,6 +301,10 @@ export const PublicStorefrontPayloadSchema = z.object({
   state: z.string().nullable().optional(),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
+  hide_exact_address: z.boolean().optional().default(false),
+  visit_fee_label: z.string().nullable().optional(),
+  available_this_week: z.boolean().optional().default(true),
+  isolate_storefront: z.boolean().optional().default(false),
   service_mode: ServiceModeSchema.optional().default("both"),
   featured_tier: FeaturedTierSchema.optional().default("free"),
   indications_count: z.number().int().nonnegative().optional().default(0),

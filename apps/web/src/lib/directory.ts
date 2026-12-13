@@ -264,6 +264,10 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     state: "CE",
     latitude: -3.7327,
     longitude: -38.5067,
+    hide_exact_address: false,
+    visit_fee_label: "Agendamento grátis",
+    available_this_week: true,
+    isolate_storefront: true,
     service_mode: "booking",
     featured_tier: "featured",
     indications_count: 42,
@@ -295,6 +299,10 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     state: "CE",
     latitude: -3.7261,
     longitude: -38.4975,
+    hide_exact_address: false,
+    visit_fee_label: "Avaliação grátis",
+    available_this_week: true,
+    isolate_storefront: false,
     service_mode: "booking",
     featured_tier: "indicated",
     indications_count: 28,
@@ -502,9 +510,17 @@ export async function resolvePublicBusinessPage(
         // Keep empty arrays if catalog fails
       }
 
-      const fullAddress = [sf.address_line, sf.city, sf.state]
-        .filter(Boolean)
-        .join(" — ");
+      const fullAddress = sf.hide_exact_address
+        ? [
+            sf.neighborhood ? `Atende em ${sf.neighborhood}` : "Atendimento em domicílio",
+            sf.city,
+            sf.state,
+          ]
+            .filter(Boolean)
+            .join(" — ")
+        : [sf.address_line, sf.neighborhood, sf.city, sf.state]
+            .filter(Boolean)
+            .join(" — ");
 
       return {
         ...baseFallback,
@@ -515,6 +531,10 @@ export async function resolvePublicBusinessPage(
         serviceNeighborhoods: sf.service_neighborhoods ?? [],
         latitude: sf.latitude ?? null,
         longitude: sf.longitude ?? null,
+        hideExactAddress: Boolean(sf.hide_exact_address),
+        visitFeeLabel: sf.visit_fee_label ?? null,
+        availableThisWeek: sf.available_this_week ?? true,
+        isolateStorefront: Boolean(sf.isolate_storefront),
         serviceMode: sf.service_mode ?? "both",
         featuredTier: sf.featured_tier ?? "free",
         indicationsCount: sf.indications_count ?? 0,

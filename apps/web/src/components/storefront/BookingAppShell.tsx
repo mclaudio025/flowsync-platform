@@ -42,6 +42,10 @@ interface BookingAppShellProps {
   phone?: string;
   neighborhood?: string | null;
   serviceNeighborhoods?: string[];
+  hideExactAddress?: boolean;
+  visitFeeLabel?: string | null;
+  availableThisWeek?: boolean;
+  isolateStorefront?: boolean;
   serviceMode?: ServiceMode;
   featuredTier?: FeaturedTier;
   indicationsCount?: number;
@@ -229,6 +233,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
   );
   const [showIndicateModal, setShowIndicateModal] = useState(false);
   const [indName, setIndName] = useState("");
+  const [indPhone, setIndPhone] = useState("");
   const [indNeighborhood, setIndNeighborhood] = useState("");
   const [indStars, setIndStars] = useState(5);
   const [indComment, setIndComment] = useState("");
@@ -236,7 +241,9 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const [indMsg, setIndMsg] = useState<string | null>(null);
 
   const [showQuoteModal, setShowQuoteModal] = useState(false);
+  const [quoteNeighborhood, setQuoteNeighborhood] = useState("");
   const [quoteDetails, setQuoteDetails] = useState("");
+  const [quoteNeedsVisit, setQuoteNeedsVisit] = useState<"sim" | "nao">("sim");
 
   const whatsappDigits = useMemo(() => {
     const digits = (props.phone ?? "").replace(/\D/g, "");
@@ -250,12 +257,13 @@ export function BookingAppShell(props: BookingAppShellProps) {
 
   async function handleSubmitStorefrontIndication(e: React.FormEvent) {
     e.preventDefault();
-    if (!indName.trim()) return;
+    if (!indName.trim() || !indPhone.trim()) return;
     setIndSending(true);
     setIndMsg(null);
     try {
       const res = await platformApi.addBusinessIndication(props.slug, {
         author_name: indName.trim(),
+        author_phone: indPhone.trim(),
         author_neighborhood: indNeighborhood.trim() || null,
         rating: indStars,
         comment: indComment.trim() || null,
@@ -263,10 +271,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
       setIndCount(res.indications_count);
       setIndRatingAvg(res.rating_avg);
       setIndHighlightQuote(res.highlight_quote);
-      setIndMsg("Indicação salva! Obrigado por recomendar.");
+      setIndMsg("Indicação verificada! Obrigado por recomendar.");
       setTimeout(() => {
         setShowIndicateModal(false);
         setIndName("");
+        setIndPhone("");
         setIndNeighborhood("");
         setIndStars(5);
         setIndComment("");
@@ -285,16 +294,19 @@ export function BookingAppShell(props: BookingAppShellProps) {
     e.preventDefault();
     if (!whatsappDigits) return;
     void platformApi.recordWhatsappContactClick(props.slug).catch(() => {});
-    const extra = quoteDetails.trim()
-      ? `\n\nServiço desejado: ${quoteDetails.trim()}`
-      : "";
-    const text = `Olá, ${props.displayName}! Encontrei seu perfil no FlowSyncApps e gostaria de pedir um orçamento.${extra}`;
+    const lines = [
+      `Olá, ${props.displayName}! Encontrei seu perfil no FlowSyncApps e gostaria de pedir um orçamento.`,
+      quoteNeighborhood.trim() ? `• Bairro: ${quoteNeighborhood.trim()}` : null,
+      quoteDetails.trim() ? `• Serviço / Defeito: ${quoteDetails.trim()}` : null,
+      `• Precisa de visita ou retirada em domicílio? ${quoteNeedsVisit === "sim" ? "Sim" : "Não"}`,
+    ].filter(Boolean);
     window.open(
-      `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(text)}`,
+      `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(lines.join("\n"))}`,
       "_blank",
       "noopener,noreferrer",
     );
     setShowQuoteModal(false);
+    setQuoteNeighborhood("");
     setQuoteDetails("");
   }
 
@@ -672,57 +684,65 @@ export function BookingAppShell(props: BookingAppShellProps) {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                {props.featuredTier === "featured" ? (
+                {indCount > 0 ? (
                   <span
                     style={{
                       fontSize: "11px",
                       fontWeight: 800,
-                      letterSpacing: "0.06em",
-                      padding: "4px 9px",
-                      borderRadius: "999px",
-                      backgroundColor: "rgba(245, 158, 11, 0.16)",
-                      color: "#D97706",
-                    }}
-                  >
-                    ★ DESTAQUE NO BAIRRO
-                  </span>
-                ) : props.featuredTier === "indicated" ? (
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 800,
-                      letterSpacing: "0.06em",
+                      letterSpacing: "0.04em",
                       padding: "4px 9px",
                       borderRadius: "999px",
                       backgroundColor: "rgba(34, 197, 94, 0.16)",
                       color: "#16A34A",
                     }}
                   >
-                    ✓ INDICADO NO BAIRRO
+                    👍 INDICADO POR VIZINHOS • ★ {(indRatingAvg || 5).toFixed(1)} ({indCount})
                   </span>
                 ) : null}
 
-                {indCount > 0 ? (
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#EAB308" }}>
-                    ★ {(indRatingAvg || 5).toFixed(1)}{" "}
-                    <span style={{ color: palette.inkMuted, fontWeight: 500 }}>
-                      ({indCount} {indCount === 1 ? "indicação" : "indicações"})
-                    </span>
+                {props.visitFeeLabel ? (
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      padding: "4px 9px",
+                      borderRadius: "999px",
+                      backgroundColor: palette.surfaceAlt,
+                      border: `1px solid ${palette.border}`,
+                      color: palette.inkMuted,
+                    }}
+                  >
+                    💬 {props.visitFeeLabel}
                   </span>
                 ) : null}
 
-                <Link
-                  href="/profissionais"
-                  style={{
-                    marginLeft: "auto",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    color: palette.inkMuted,
-                    textDecoration: "none",
-                  }}
-                >
-                  🗺️ Ver no Mapa
-                </Link>
+                {props.availableThisWeek !== false ? (
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      color: "#16A34A",
+                    }}
+                  >
+                    ✓ Disponível esta semana
+                  </span>
+                ) : null}
+
+                {/* One-way shielding: Pro/isolated storefronts NEVER leak customers back to the competitors map */}
+                {!props.isolateStorefront && props.featuredTier !== "featured" ? (
+                  <Link
+                    href="/profissionais"
+                    style={{
+                      marginLeft: "auto",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      color: palette.inkMuted,
+                      textDecoration: "none",
+                    }}
+                  >
+                    🗺️ Ver no Mapa
+                  </Link>
+                ) : null}
               </div>
 
               <h2
@@ -946,6 +966,28 @@ export function BookingAppShell(props: BookingAppShellProps) {
                           fontSize: "14px",
                         }}
                       />
+                      <div>
+                        <input
+                          type="tel"
+                          required
+                          value={indPhone}
+                          onChange={(e) => setIndPhone(e.target.value)}
+                          placeholder="Seu WhatsApp com DDD (ex.: 85 99999-0000)"
+                          style={{
+                            width: "100%",
+                            boxSizing: "border-box",
+                            padding: "10px 12px",
+                            borderRadius: "8px",
+                            border: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surfaceAlt,
+                            color: palette.ink,
+                            fontSize: "14px",
+                          }}
+                        />
+                        <span style={{ display: "block", fontSize: "11px", color: palette.inkMuted, marginTop: "4px" }}>
+                          🔒 Usado apenas como antifraude (1 indicação por número). Nunca aparece e não enviamos spam.
+                        </span>
+                      </div>
                       <input
                         type="text"
                         value={indNeighborhood}
@@ -1040,11 +1082,27 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       </button>
                     </div>
                     <form onSubmit={handleSendStorefrontQuote} style={{ display: "grid", gap: "10px" }}>
+                      <input
+                        type="text"
+                        required
+                        value={quoteNeighborhood}
+                        onChange={(e) => setQuoteNeighborhood(e.target.value)}
+                        placeholder="1. Qual é o seu bairro?"
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: "8px",
+                          border: `1px solid ${palette.border}`,
+                          backgroundColor: palette.surfaceAlt,
+                          color: palette.ink,
+                          fontSize: "14px",
+                        }}
+                      />
                       <textarea
                         rows={3}
+                        required
                         value={quoteDetails}
                         onChange={(e) => setQuoteDetails(e.target.value)}
-                        placeholder="Descreva o que você precisa (ex.: modelo do aparelho, bairro, urgência)..."
+                        placeholder="2. O que você precisa? (ex.: modelo do aparelho, defeito ou serviço)"
                         style={{
                           padding: "10px 12px",
                           borderRadius: "8px",
@@ -1055,6 +1113,37 @@ export function BookingAppShell(props: BookingAppShellProps) {
                           resize: "none",
                         }}
                       />
+                      <div style={{ display: "grid", gap: "6px", fontSize: "12px", color: palette.inkMuted }}>
+                        <span>3. Precisa de visita ou retirada em domicílio?</span>
+                        <div style={{ display: "flex", gap: "8px" }}>
+                          {(["sim", "nao"] as const).map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setQuoteNeedsVisit(opt)}
+                              style={{
+                                flex: 1,
+                                padding: "8px",
+                                borderRadius: "8px",
+                                border:
+                                  quoteNeedsVisit === opt
+                                    ? "1.5px solid #22C55E"
+                                    : `1px solid ${palette.border}`,
+                                backgroundColor:
+                                  quoteNeedsVisit === opt
+                                    ? "rgba(34, 197, 94, 0.14)"
+                                    : palette.surfaceAlt,
+                                color: palette.ink,
+                                fontWeight: 700,
+                                fontSize: "12px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {opt === "sim" ? "Sim, no meu endereço" : "Não, levo até o local"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <button
                         type="submit"
                         style={{

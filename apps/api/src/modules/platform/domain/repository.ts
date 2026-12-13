@@ -5,6 +5,7 @@ import type {
   BusinessIndication,
   BusinessProfile,
   CreateBusinessIndicationRequest,
+  CreateBusinessReportRequest,
   CreateOrganizationRequest,
   InviteMemberRequest,
   MemberRole,
@@ -131,6 +132,7 @@ export interface PlatformRepository {
   addBusinessIndication(
     slug: string,
     input: CreateBusinessIndicationRequest,
+    meta?: { ipHash?: string | null },
   ): Promise<{
     indication: BusinessIndication;
     indications_count: number;
@@ -138,6 +140,10 @@ export interface PlatformRepository {
     reviews_count: number;
     highlight_quote: string | null;
   }>;
+  createBusinessReport(
+    slug: string,
+    input: CreateBusinessReportRequest,
+  ): Promise<{ id: string; status: string }>;
   recordWhatsappContactClick(slug: string): Promise<{ whatsapp_clicks_count: number }>;
 
   // Audit Logs

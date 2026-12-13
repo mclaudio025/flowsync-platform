@@ -112,6 +112,10 @@ export default async function PublicBusinessProfilePage({
         phone={tenant.brand.phone}
         neighborhood={tenant.neighborhood}
         serviceNeighborhoods={tenant.serviceNeighborhoods}
+        hideExactAddress={tenant.hideExactAddress}
+        visitFeeLabel={tenant.visitFeeLabel}
+        availableThisWeek={tenant.availableThisWeek}
+        isolateStorefront={tenant.isolateStorefront}
         serviceMode={tenant.serviceMode}
         featuredTier={tenant.featuredTier}
         indicationsCount={tenant.indicationsCount}

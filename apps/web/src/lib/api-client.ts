@@ -7,6 +7,7 @@ import type {
   BusinessProfile,
   CreateBookingRequest,
   CreateBusinessIndicationRequest,
+  CreateBusinessReportRequest,
   CreateCustomerRequest,
   CreateOrganizationRequest,
   CreateProfessionalRequest,
@@ -160,6 +161,16 @@ export const platformApi = {
       method: "POST",
       body: input,
     });
+  },
+
+  createBusinessReport(slug: string, input: CreateBusinessReportRequest) {
+    return apiRequest<{ id: string; status: string }>(
+      `/api/v1/public/businesses/${encodeURIComponent(slug)}/report`,
+      {
+        method: "POST",
+        body: input,
+      },
+    );
   },
 
   recordWhatsappContactClick(slug: string) {

@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   AddDomainRequestSchema,
   CreateBusinessIndicationRequestSchema,
+  CreateBusinessReportRequestSchema,
   CreateOrganizationRequestSchema,
   InviteMemberRequestSchema,
   LoginRequestSchema,
@@ -775,9 +777,31 @@ export async function registerPlatformRoutes(
       const data = parseOrFail(
         CreateBusinessIndicationRequestSchema,
         req.body,
-        "Informe seu nome e nota para indicar este profissional.",
+        "Informe seu nome, WhatsApp com DDD e nota para indicar este profissional.",
       );
-      const result = await repo.addBusinessIndication(req.params.slug, data);
+      const rawIp =
+        (typeof req.headers["x-forwarded-for"] === "string"
+          ? req.headers["x-forwarded-for"].split(",")[0]
+          : req.ip) ?? "";
+      const ipHash = rawIp
+        ? crypto.createHash("sha256").update(rawIp.trim()).digest("hex")
+        : null;
+      const result = await repo.addBusinessIndication(req.params.slug, data, {
+        ipHash,
+      });
+      return reply.status(201).send(createSuccessEnvelope(result, req.id));
+    },
+  );
+
+  app.post<{ Params: { slug: string } }>(
+    "/api/v1/public/businesses/:slug/report",
+    async (req, reply) => {
+      const data = parseOrFail(
+        CreateBusinessReportRequestSchema,
+        req.body,
+        "Selecione o motivo da denúncia.",
+      );
+      const result = await repo.createBusinessReport(req.params.slug, data);
       return reply.status(201).send(createSuccessEnvelope(result, req.id));
     },
   );
