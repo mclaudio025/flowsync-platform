@@ -44,9 +44,10 @@ export async function GET(request: Request) {
       short_name: biz.brand.shortName.slice(0, 14),
       description: biz.brand.description,
       start_url: `/p/${biz.slug}?source=pwa`,
-      scope: "/",
+      scope: `/p/${biz.slug}`,
       display: "standalone",
       orientation: "portrait",
+      prefer_related_applications: false,
       background_color:
         biz.themePreset === "dark_luxury" ? "#0B0D12" : "#F7F9FC",
       theme_color: biz.brand.brandPrimary || "#3157D5",

@@ -546,9 +546,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   : props.serviceModes?.includes("domicilio") &&
                       !props.serviceModes?.includes("online")
                     ? "Agende seu atendimento em domicílio em menos de 1 minuto."
-                    : isLiberalPro
-                      ? "Agende sua consulta presencial ou online em menos de 1 minuto."
-                      : "Reserve seu próximo horário em menos de 1 minuto."}
+                    : props.businessCategory === "ProfessionalService"
+                      ? "Agende seu atendimento em menos de 1 minuto."
+                      : isLiberalPro
+                        ? "Agende sua consulta presencial ou online em menos de 1 minuto."
+                        : "Reserve seu próximo horário em menos de 1 minuto."}
               </h2>
               <p
                 style={{
