@@ -75,9 +75,9 @@ export function ProfessionalsMap({
       });
 
       const tile = L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
+          attribution: "&copy; OpenStreetMap contributors",
           maxZoom: 19,
         },
       ).addTo(map);
@@ -103,25 +103,19 @@ export function ProfessionalsMap({
     };
   }, []);
 
-  // Switch tiles between dark and light
+  // Switch map theme between dark and light using CSS filter on the tile pane only
+  // (keeps OpenStreetMap 100% free / zero API key and keeps pins + popups in true color)
   useEffect(() => {
-    const L = leafletRef.current;
     const map = mapRef.current;
-    if (!ready || !L || !map) return;
+    if (!ready || !map) return;
 
-    if (tileLayerRef.current) {
-      tileLayerRef.current.remove();
+    const tilePane = map.getPane("tilePane");
+    if (tilePane) {
+      tilePane.style.filter =
+        mapTheme === "dark"
+          ? "invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%)"
+          : "none";
     }
-
-    const url =
-      mapTheme === "dark"
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-
-    tileLayerRef.current = L.tileLayer(url, {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 19,
-    }).addTo(map);
   }, [mapTheme, ready]);
 
   // Render pins whenever businesses, selection, or user location changes

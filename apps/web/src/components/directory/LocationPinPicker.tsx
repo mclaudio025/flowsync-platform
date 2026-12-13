@@ -45,13 +45,10 @@ export function LocationPinPicker({
         zoom: latitude !== null ? 15 : 12,
       });
 
-      L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        {
-          attribution: "&copy; OpenStreetMap &copy; CARTO",
-          maxZoom: 19,
-        },
-      ).addTo(map);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 19,
+      }).addTo(map);
 
       map.on("click", (ev: import("leaflet").LeafletMouseEvent) => {
         const nextLat = Number(ev.latlng.lat.toFixed(6));
