@@ -340,6 +340,13 @@ export const platformApi = {
     );
   },
 
+  cancelPublicBooking(slug: string, bookingId: string, customerPhone: string) {
+    return apiRequest<{ booking: BookingRecord }>(
+      `/api/v1/public/businesses/${encodeURIComponent(slug)}/bookings/${encodeURIComponent(bookingId)}/cancel`,
+      { method: "POST", body: { customer_phone: customerPhone } },
+    );
+  },
+
   // Fiscal Core (NFS-e Padrão Nacional / Reforma 2027)
   getFiscalProfile(token: string, orgId: string) {
     return apiRequest<{ profile: OrganizationFiscalProfile }>(

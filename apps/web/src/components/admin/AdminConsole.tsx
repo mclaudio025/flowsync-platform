@@ -108,12 +108,12 @@ const ONBOARDING_TEMPLATES: Array<{
   category: string;
   placeholder: string;
 }> = [
-  { key: "diarista", label: "Diarista / Faxina", category: "ProfessionalService", placeholder: "Ex.: Maria Lima Diarista" },
-  { key: "eletricista", label: "Eletricista / Técnico", category: "ProfessionalService", placeholder: "Ex.: Carlos Eletricista" },
   { key: "barbearia", label: "Barbearia", category: "HairSalon", placeholder: "Ex.: Barbearia Ouro" },
+  { key: "petshop", label: "Pet Shop / Banho & Tosa", category: "PetStore", placeholder: "Ex.: PetCare Banho & Tosa" },
   { key: "salao", label: "Salão de Beleza", category: "HairSalon", placeholder: "Ex.: Studio Ana Cabelos" },
   { key: "manicure", label: "Manicure / Estética", category: "BeautySalon", placeholder: "Ex.: Studio Nails Julia" },
-  { key: "petshop", label: "Pet Shop", category: "PetStore", placeholder: "Ex.: PetCare Banho & Tosa" },
+  { key: "diarista", label: "Diarista / Faxina", category: "ProfessionalService", placeholder: "Ex.: Maria Lima Diarista" },
+  { key: "eletricista", label: "Eletricista / Técnico", category: "ProfessionalService", placeholder: "Ex.: Carlos Eletricista" },
   { key: "psicologo", label: "Psicólogo / Saúde", category: "MedicalBusiness", placeholder: "Ex.: Dra. Camila Psicologia" },
   { key: "advogado", label: "Advogado / Consultoria", category: "LegalService", placeholder: "Ex.: Dr. Marcos Advocacia" },
   { key: "autonomo", label: "Outro Autônomo", category: "ProfessionalService", placeholder: "Ex.: Serviços do João" },
@@ -145,10 +145,11 @@ export function AdminConsole({
   // Onboarding
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showAdvancedNav, setShowAdvancedNav] = useState(false);
-  const [newOrgTemplate, setNewOrgTemplate] = useState("diarista");
+  const [commissionPct, setCommissionPct] = useState<number>(50);
+  const [newOrgTemplate, setNewOrgTemplate] = useState("barbearia");
   const [newOrgName, setNewOrgName] = useState("");
   const [newOrgSlug, setNewOrgSlug] = useState("");
-  const [newOrgCategory, setNewOrgCategory] = useState("ProfessionalService");
+  const [newOrgCategory, setNewOrgCategory] = useState("HairSalon");
   const [newOrgCity, setNewOrgCity] = useState("");
   const [newOrgState, setNewOrgState] = useState("");
   const [newOrgPhone, setNewOrgPhone] = useState("");
@@ -1193,20 +1194,159 @@ export function AdminConsole({
             <>
               {/* CALENDAR SECTION */}
               {activeSection === "calendar" ? (
-                <CalendarBoard
-                  date={calendarDate}
-                  onChangeDate={setCalendarDate}
-                  professionals={professionals}
-                  services={services}
-                  bookings={bookings}
-                  invoicedByBookingId={invoicedByBookingId}
-                  accentColor={accentColor}
-                  onCreateBooking={handleCreateBooking}
-                  onCancelBooking={handleCancelBooking}
-                  onIssueInvoice={
-                    fiscalProfile ? handleIssueInvoiceForBooking : undefined
-                  }
-                />
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <CalendarBoard
+                    date={calendarDate}
+                    onChangeDate={setCalendarDate}
+                    professionals={professionals}
+                    services={services}
+                    bookings={bookings}
+                    invoicedByBookingId={invoicedByBookingId}
+                    accentColor={accentColor}
+                    onCreateBooking={handleCreateBooking}
+                    onCancelBooking={handleCancelBooking}
+                    onIssueInvoice={
+                      fiscalProfile ? handleIssueInvoiceForBooking : undefined
+                    }
+                  />
+
+                  {/* Daily Revenue & Barber/Staff Commission Summary */}
+                  {(() => {
+                    const activeBookings = bookings.filter(
+                      (b) => b.status !== "cancelled",
+                    );
+                    const totalGrossCents = activeBookings.reduce(
+                      (acc, b) => acc + b.price_cents,
+                      0,
+                    );
+                    const totalCommCents = Math.round(
+                      (totalGrossCents * commissionPct) / 100,
+                    );
+                    const houseNetCents = totalGrossCents - totalCommCents;
+
+                    const byPro = professionals.map((p) => {
+                      const items = activeBookings.filter(
+                        (b) => b.professional_id === p.id,
+                      );
+                      const gross = items.reduce((acc, b) => acc + b.price_cents, 0);
+                      const comm = Math.round((gross * commissionPct) / 100);
+                      return {
+                        id: p.id,
+                        name: p.name,
+                        count: items.length,
+                        gross,
+                        comm,
+                        house: gross - comm,
+                      };
+                    });
+
+                    return (
+                      <section style={cardStyle}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            gap: "12px",
+                            marginBottom: "16px",
+                          }}
+                        >
+                          <div>
+                            <h3 style={{ margin: "0 0 4px", fontSize: "17px", fontWeight: 700, color: "#172033" }}>
+                              Resumo de Caixa & Comissões ({calendarDate})
+                            </h3>
+                            <p style={{ margin: 0, fontSize: "12px", color: "#667085" }}>
+                              Calculado automaticamente sobre agendamentos ativos do dia. Relatório operacional sem valor fiscal.
+                            </p>
+                          </div>
+                          <label
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "8px",
+                              fontSize: "13px",
+                              fontWeight: 600,
+                              color: "#172033",
+                            }}
+                          >
+                            Comissão (%)
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={commissionPct}
+                              onChange={(e) => {
+                                const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                                setCommissionPct(val);
+                              }}
+                              style={{ ...inputStyle, width: "76px", padding: "6px 10px", textAlign: "center" }}
+                            />
+                          </label>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                            gap: "12px",
+                            marginBottom: "16px",
+                          }}
+                        >
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F9FC", border: "1px solid #E4E8F0" }}>
+                            <div style={{ fontSize: "12px", color: "#667085" }}>Faturamento Bruto</div>
+                            <strong style={{ fontSize: "20px", color: "#172033", fontVariantNumeric: "tabular-nums" }}>
+                              {formatBrl(totalGrossCents)}
+                            </strong>
+                          </div>
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F9FC", border: "1px solid #E4E8F0" }}>
+                            <div style={{ fontSize: "12px", color: "#667085" }}>Comissões ({commissionPct}%)</div>
+                            <strong style={{ fontSize: "20px", color: "#3157D5", fontVariantNumeric: "tabular-nums" }}>
+                              {formatBrl(totalCommCents)}
+                            </strong>
+                          </div>
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#E7F6EF", border: "1px solid #B6E3CD" }}>
+                            <div style={{ fontSize: "12px", color: "#16865B" }}>Saldo da Casa</div>
+                            <strong style={{ fontSize: "20px", color: "#16865B", fontVariantNumeric: "tabular-nums" }}>
+                              {formatBrl(houseNetCents)}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {byPro.length > 0 ? (
+                          <div style={{ overflowX: "auto" }}>
+                            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+                              <thead>
+                                <tr style={{ textAlign: "left", borderBottom: "1px solid #E4E8F0", color: "#667085" }}>
+                                  <th style={{ padding: "8px" }}>Profissional</th>
+                                  <th style={{ padding: "8px" }}>Atendimentos</th>
+                                  <th style={{ padding: "8px" }}>Bruto</th>
+                                  <th style={{ padding: "8px" }}>Comissão ({commissionPct}%)</th>
+                                  <th style={{ padding: "8px" }}>Casa</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {byPro.map((row) => (
+                                  <tr key={row.id} style={{ borderBottom: "1px solid #EEF2F6" }}>
+                                    <td style={{ padding: "9px 8px", fontWeight: 600 }}>{row.name}</td>
+                                    <td style={{ padding: "9px 8px", fontVariantNumeric: "tabular-nums" }}>{row.count}</td>
+                                    <td style={{ padding: "9px 8px", fontVariantNumeric: "tabular-nums" }}>{formatBrl(row.gross)}</td>
+                                    <td style={{ padding: "9px 8px", fontWeight: 600, color: "#3157D5", fontVariantNumeric: "tabular-nums" }}>
+                                      {formatBrl(row.comm)}
+                                    </td>
+                                    <td style={{ padding: "9px 8px", fontWeight: 600, color: "#16865B", fontVariantNumeric: "tabular-nums" }}>
+                                      {formatBrl(row.house)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        ) : null}
+                      </section>
+                    );
+                  })()}
+                </div>
               ) : null}
 
               {/* SERVICES SECTION */}
@@ -1469,6 +1609,21 @@ export function AdminConsole({
               {/* FISCAL / NFS-e SECTION (Reforma Tributária 2027) */}
               {activeSection === "fiscal" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <div
+                    role="note"
+                    style={{
+                      padding: "14px 16px",
+                      borderRadius: "12px",
+                      backgroundColor: "#FEF7E6",
+                      border: "1px solid #F5D08A",
+                      color: "#7C4A03",
+                      fontSize: "13px",
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <strong>Modo Prévia / Sandbox (Fase 2):</strong> Os registros gerados aqui funcionam como{" "}
+                    <strong>comprovante de atendimento e simulação de impostos (sem valor fiscal)</strong> enquanto concluímos a homologação com emissor nacional oficial (Nuvem Fiscal / Focus NFe). Este módulo não substitui contador nem o Receita Saúde.
+                  </div>
                   <section style={cardStyle}>
                     <div
                       style={{

@@ -4,12 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   IconArrowRight,
-  IconBriefcase,
   IconCalendar,
   IconCheck,
-  IconFileText,
   IconGlobe,
-  IconHome,
   IconPaw,
   IconScissors,
   IconShield,
@@ -27,175 +24,133 @@ interface VerticalScenario {
   businessName: string;
   domain: string;
   accent: string;
-  musePrompt: string;
+  customerAction: string;
   serviceName: string;
   specialist: string;
   slot: string;
   price: string;
-  fiscalTag: string;
-  categorySchema: string;
+  highlightTag: string;
 }
 
 const VERTICALS: readonly VerticalScenario[] = [
-  {
-    id: "diarista",
-    label: "Diarista / Autônomo",
-    demoHref: "/demo/diarista",
-    businessName: "Maria Lima • Diarista & Organização",
-    domain: "marialima.app",
-    accent: "#15A6A0",
-    musePrompt:
-      "Muse, encontra uma diarista confiável perto de mim para sexta às 8h que emita nota fiscal.",
-    serviceName: "Diária Padrão (até 2 quartos)",
-    specialist: "Maria Lima • Em Domicílio",
-    slot: "Sexta • 08:00",
-    price: "R$ 180,00",
-    fiscalTag: "NFS-e • CNPJ Técnico",
-    categorySchema: "ProfessionalService",
-  },
-  {
-    id: "cabeleireiro",
-    label: "Cabeleireiro",
-    demoHref: "/demo/cabeleireiro",
-    businessName: "Salão Adelaide Studio",
-    domain: "adelaidestudio.com.br",
-    accent: "#C99746",
-    musePrompt:
-      "Muse, encontra um cabeleireiro perto de mim e marca corte com escova amanhã às 15h.",
-    serviceName: "Corte Feminino + Escova",
-    specialist: "Adelaide Nogueira",
-    slot: "Amanhã • 15:00",
-    price: "R$ 110,00",
-    fiscalTag: "NFS-e • Simples / MEI",
-    categorySchema: "HairSalon",
-  },
   {
     id: "barbearia",
     label: "Barbearia",
     demoHref: "/demo",
     businessName: "BarberFlow Studio",
-    domain: "barberflow.com.br",
+    domain: "flowsyncapps.com.br/p/barberflow",
     accent: "#D99B38",
-    musePrompt:
-      "Muse, agenda degradê e barba terapia hoje às 18h na barbearia aberta mais próxima.",
+    customerAction:
+      "Cliente abre o app instalado da barbearia (ou pede ao Meta Muse), escolhe Corte + Barba e garante o horário das 18h com sinal via Pix.",
     serviceName: "Corte + Barba Premium",
-    specialist: "Rafael Costa",
+    specialist: "Rafael Costa • Cadeira 01",
     slot: "Hoje • 18:00",
     price: "R$ 85,00",
-    fiscalTag: "NFS-e • Padrão Nacional",
-    categorySchema: "BarberShop",
-  },
-  {
-    id: "manicure",
-    label: "Manicure",
-    demoHref: "/demo/manicure",
-    businessName: "Atelier Bela Unha",
-    domain: "belaunha.com.br",
-    accent: "#D95D89",
-    musePrompt:
-      "Muse, procura uma manicure com horário livre sexta às 14h para esmaltação em gel.",
-    serviceName: "Manicure + Esmaltação em Gel",
-    specialist: "Camila Duarte",
-    slot: "Sexta • 14:00",
-    price: "R$ 75,00",
-    fiscalTag: "NFS-e • MEI / CNPJ Técnico",
-    categorySchema: "NailSalon",
+    highlightTag: "Lembrete WhatsApp + Comissão calculada",
   },
   {
     id: "petshop",
     label: "Pet Shop",
     demoHref: "/demo/petshop",
     businessName: "PetCare Banho & Tosa",
-    domain: "petcarelocal.com.br",
+    domain: "flowsyncapps.com.br/p/petcare",
     accent: "#15A6A0",
-    musePrompt:
-      "Muse, marca banho e tosa higiênica pro meu Shih-tzu sábado às 10h perto de casa.",
+    customerAction:
+      "Tutora agenda Banho + Tosa Higiênica para o Thor (Shih-tzu, Porte P, alergia a perfume) e recebe confirmação automática no WhatsApp.",
     serviceName: "Banho + Tosa Higiênica (Porte P)",
-    specialist: "Equipe Grooming",
+    specialist: "Pet: Thor • Alergia a perfume",
     slot: "Sábado • 10:00",
     price: "R$ 95,00",
-    fiscalTag: "NFS-e • MEI / Simples",
-    categorySchema: "PetStore",
+    highlightTag: "Ficha do Pet + Lembrete WhatsApp",
   },
   {
-    id: "psicologo",
-    label: "Psicólogo / Saúde",
-    demoHref: "/demo/psicologo",
-    businessName: "Dra. Marina Costa • Psicologia",
-    domain: "dramarinacosta.com.br",
-    accent: "#2B6CB0",
-    musePrompt:
-      "Muse, encontra uma psicóloga com horário online por vídeo amanhã às 19h.",
-    serviceName: "Sessão Individual (Online/Presencial)",
-    specialist: "Dra. Marina Costa • CRP 11/14820",
-    slot: "Amanhã • 19:00",
-    price: "R$ 180,00",
-    fiscalTag: "NFS-e • Redução 60% Saúde",
-    categorySchema: "MedicalClinic",
-  },
-  {
-    id: "advogado",
-    label: "Advogado / Consultor",
-    demoHref: "/demo/advogado",
-    businessName: "Dr. Eduardo Vasconcelos • Advocacia",
-    domain: "vasconcelosadv.com.br",
+    id: "cabeleireiro",
+    label: "Salão de Beleza",
+    demoHref: "/demo/cabeleireiro",
+    businessName: "Salão Adelaide Studio",
+    domain: "flowsyncapps.com.br/p/adelaide",
     accent: "#C99746",
-    musePrompt:
-      "Muse, agenda uma consulta trabalhista online ou presencial essa semana.",
-    serviceName: "Consulta Jurídica Inicial",
-    specialist: "Dr. Eduardo Vasconcelos • OAB/CE 28.410",
-    slot: "Quarta • 16:00",
-    price: "R$ 250,00",
-    fiscalTag: "NFS-e • Redução 30% Reg.",
-    categorySchema: "LegalService",
+    customerAction:
+      "Cliente agenda Corte + Escova em 1 minuto sem esperar resposta no WhatsApp, com opção de remarcar sozinha pelo app.",
+    serviceName: "Corte Feminino + Escova",
+    specialist: "Adelaide Nogueira",
+    slot: "Amanhã • 15:00",
+    price: "R$ 110,00",
+    highlightTag: "App Próprio + Zero Concorrentes",
+  },
+  {
+    id: "manicure",
+    label: "Manicure & Estética",
+    demoHref: "/demo/manicure",
+    businessName: "Atelier Bela Unha",
+    domain: "flowsyncapps.com.br/p/belaunha",
+    accent: "#D95D89",
+    customerAction:
+      "Cliente reserva Esmaltação em Gel sexta às 14h, recebe aviso automático no WhatsApp e não esquece mais o horário.",
+    serviceName: "Manicure + Esmaltação em Gel",
+    specialist: "Camila Duarte",
+    slot: "Sexta • 14:00",
+    price: "R$ 75,00",
+    highlightTag: "Sinal Pix Anti-Falta + WhatsApp",
   },
 ];
 
 const PLANS = [
   {
-    name: "Essencial",
-    monthly: "R$ 29,90",
-    badge: "Menos de 1 atendimento/mês",
+    name: "Pro Mensal",
+    price: "R$ 59,90",
+    period: "/mês",
+    subline: "7 dias grátis • Sem taxa de implantação • Cancele quando quiser",
+    badge: "Ideal para começar",
     highlight: false,
     description:
-      "Para diaristas, autônomos, manicures, barbeiros e profissionais liberais trabalharem organizados e visíveis no Muse.",
+      "Tudo o que sua barbearia, pet shop ou salão precisa para acabar com furos na agenda e ter app próprio no celular do cliente.",
     features: [
-      "14 dias grátis • Zero taxa de implantação",
-      "Configure sozinho em 5 min pelo celular (+ suporte humano)",
-      "App PWA próprio com sua marca, registro ou CNPJ Técnico",
-      "Agenda online 24h (Presencial, Online ou em Domicílio)",
-      "Página estruturada para ser achado no Meta Muse e Google",
+      "App próprio instalável (Android e iPhone) sem mostrar concorrentes",
+      "Até 5 profissionais na agenda visual + Resumo de caixa e comissões",
+      "Confirmação e lembrete automático no WhatsApp (fim do no-show)",
+      "Sinal via Pix com botão Copiar Código + Remarcação pelo cliente",
+      "Ficha do Pet (nome, porte e alergias) + Pronto para Meta Muse e Google",
+      "Ativação assistida no WhatsApp no Dia 0 (se precisar de ajuda)",
     ],
+    cta: "Testar 7 Dias Grátis",
   },
   {
-    name: "Pro",
-    monthly: "R$ 59,90",
-    badge: "Mais escolhido",
+    name: "Pro Anual (Pix)",
+    price: "R$ 499",
+    period: "/ano",
+    subline: "Equivalente a R$ 41,58/mês • Economize R$ 219,80 no ano",
+    badge: "Mais econômico",
     highlight: true,
     description:
-      "Para quem quer agenda cheia, fim dos furos no WhatsApp e emissão da nova NFS-e 2027 em 1 clique.",
+      "O mesmo poder do Plano Pro com 30% de economia no Pix e prioridade na ativação do seu domínio próprio e Google Mapas.",
     features: [
-      "14 dias grátis • Zero taxa de implantação",
-      "Emissão de NFS-e Padrão Nacional em 1 clique (MEI, Simples e CNPJ Técnico)",
-      "Código NBS + cálculo IBS/CBS e redução de 60% Saúde prontos",
-      "Até 5 profissionais na agenda visual + Lembretes no WhatsApp",
-      "Domínio próprio (seunegocio.com.br) com HTTPS + Sinal via Pix",
+      "Todos os recursos do Plano Pro incluídos por 12 meses",
+      "Equivalente a menos de 1 corte ou banho por mês (R$ 41,58/mês)",
+      "Domínio próprio (suabarbearia.com.br) com HTTPS configurado",
+      "Acompanhamento de ativação no Instagram, Google Mapas e Meta Muse",
+      "Acesso prioritário à emissão oficial de NFS-e (Fase 2)",
+      "Suporte humano prioritário no WhatsApp",
     ],
+    cta: "Começar 7 Dias Grátis",
   },
   {
     name: "Equipe",
-    monthly: "R$ 119,90",
-    badge: "Escala total",
+    price: "R$ 119,90",
+    period: "/mês",
+    subline: "7 dias grátis • Profissionais ilimitados • Sem fidelidade",
+    badge: "Redes e equipes maiores",
     highlight: false,
     description:
-      "Para salões, clínicas, pet shops e escritórios com equipe maior e automações completas.",
+      "Para barbearias, pet shops e salões com mais de 5 cadeiras/profissionais que precisam de permissões por perfil e automações.",
     features: [
-      "14 dias grátis • Zero taxa de implantação",
-      "Profissionais e serviços ilimitados",
-      "NFS-e Padrão Nacional + envio automático do PDF no WhatsApp",
-      "Automações de retorno de clientes (n8n + WhatsApp)",
-      "Agent Gateway (API REST + MCP) + Permissões (RBAC) e Auditoria",
+      "Profissionais e serviços ilimitados na agenda",
+      "Controle de permissões por profissional (dono, gerente, equipe)",
+      "Automações de retorno de clientes no WhatsApp (n8n)",
+      "Relatório de caixa e comissões completo + trilha de auditoria",
+      "Agent Gateway (API REST + MCP) para integrações avançadas",
     ],
+    cta: "Testar 7 Dias Grátis",
   },
 ];
 
@@ -210,7 +165,7 @@ export function FlowSyncLanding({
 
   return (
     <div className="fs-landing">
-      {/* Top Navigation */}
+      {/* Focused Top Navigation (1 clear conversion goal) */}
       <header className="fs-nav-bar">
         <div className="fs-nav-inner">
           <Link
@@ -239,10 +194,8 @@ export function FlowSyncLanding({
           </Link>
 
           <nav className="fs-nav-links" aria-label="Seções principais">
-            <a href="#nota-fiscal">Nota Fiscal 2027</a>
-            <a href="#porque-muse">Por que o Muse?</a>
-            <a href="#segmentos">Para quem é</a>
-            <Link href="/profissionais">Diretório</Link>
+            <a href="#como-funciona">Como funciona</a>
+            <a href="#porque-proprio">Sem concorrentes</a>
             <a href="#planos">Planos</a>
           </nav>
 
@@ -260,17 +213,17 @@ export function FlowSyncLanding({
               Entrar
             </Link>
             <Link
-              href={active.demoHref}
+              href="/admin"
               className="fs-hero-cta fs-hero-cta-primary"
               style={{ padding: "9px 16px", fontSize: "13px", borderRadius: "10px" }}
             >
-              Ver App Demo
+              Testar 7 Dias Grátis
             </Link>
           </div>
         </div>
       </header>
 
-      {/* HERO — High-Conversion First Impression */}
+      {/* HERO — Direct Financial Pain First + Meta Muse as Future-Proof Bonus */}
       <section className="fs-hero">
         <div className="fs-container">
           <div className="fs-hero-grid">
@@ -286,7 +239,7 @@ export function FlowSyncLanding({
                   color: "#FFFFFF",
                 }}
               >
-                Seja visto pelo Muse. Emita sua nota fiscal pelo celular.
+                Seu app próprio sem concorrentes. Agenda cheia e zero furo.
               </h1>
 
               <p
@@ -300,17 +253,21 @@ export function FlowSyncLanding({
               >
                 Feito para{" "}
                 <strong style={{ color: "#FFFFFF" }}>
-                  diaristas, autônomos, manicures, cabeleireiros, barbearias, pet shops e profissionais liberais
+                  barbearias, pet shops e salões
                 </strong>
-                . Você cria seu próprio aplicativo em <strong style={{ color: "#FFFFFF" }}>5 minutos sozinho</strong>,
-                abre as portas para agendamentos pelo <strong style={{ color: "#FFFFFF" }}>Meta Muse</strong> e fica em dia
-                com o <strong style={{ color: "#FFFFFF" }}>CNPJ Técnico</strong> e a{" "}
-                <strong style={{ color: "#FFFFFF" }}>NFS-e 2027</strong> — com suporte humano sempre que precisar.
+                . Seu cliente instala seu aplicativo no celular (Android e iPhone),
+                agenda em 1 minuto, recebe{" "}
+                <strong style={{ color: "#FFFFFF" }}>
+                  lembrete automático no WhatsApp
+                </strong>
+                , paga <strong style={{ color: "#FFFFFF" }}>sinal via Pix</strong>{" "}
+                para acabar com faltas — e seu negócio ainda nasce pronto para ser
+                encontrado no <strong style={{ color: "#FFFFFF" }}>Google e Meta Muse</strong>.
               </p>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", paddingTop: "4px" }}>
                 <Link href="/admin" className="fs-hero-cta fs-hero-cta-primary">
-                  Começar 14 Dias Grátis
+                  Criar Meu App (7 Dias Grátis)
                   <IconArrowRight size={17} color="#FFFFFF" />
                 </Link>
                 <Link href={active.demoHref} className="fs-hero-cta fs-hero-cta-ghost">
@@ -329,19 +286,19 @@ export function FlowSyncLanding({
               >
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                   <IconCheck size={15} color="#5EEAD4" />
-                  Faça tudo sozinho pelo celular
+                  Pronto em 1 minuto pelo celular
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                   <IconCheck size={15} color="#5EEAD4" />
-                  Suporte humano quando precisar
+                  Ativação assistida no WhatsApp
                 </span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                   <IconCheck size={15} color="#5EEAD4" />
-                  A partir de R$ 29,90/mês
+                  Zero comissão por agendamento
                 </span>
               </div>
 
-              {/* Interactive Vertical Pills */}
+              {/* Focused 4-Vertical Selector (Barbearia & Pet Shop first) */}
               <div style={{ paddingTop: "6px" }}>
                 <div
                   style={{
@@ -351,7 +308,7 @@ export function FlowSyncLanding({
                     marginBottom: "10px",
                   }}
                 >
-                  Escolha sua profissão e veja como o Muse agenda e gera sua nota:
+                  Escolha seu segmento e veja como o app funciona na prática:
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
                   {VERTICALS.map((v) => (
@@ -364,21 +321,6 @@ export function FlowSyncLanding({
                     >
                       {v.id === "petshop" ? (
                         <IconPaw
-                          size={14}
-                          color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
-                        />
-                      ) : v.id === "diarista" ? (
-                        <IconHome
-                          size={14}
-                          color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
-                        />
-                      ) : v.id === "advogado" ? (
-                        <IconBriefcase
-                          size={14}
-                          color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
-                        />
-                      ) : v.id === "psicologo" ? (
-                        <IconShield
                           size={14}
                           color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
                         />
@@ -395,9 +337,8 @@ export function FlowSyncLanding({
               </div>
             </div>
 
-            {/* Right Interactive Muse -> FlowSync -> NFS-e Stage */}
+            {/* Right Interactive Live Booking + WhatsApp Stage */}
             <div className="fs-stage" aria-live="polite">
-              {/* Step 1: Customer asks Meta Muse */}
               <div
                 style={{
                   backgroundColor: "#1A1E2B",
@@ -424,11 +365,11 @@ export function FlowSyncLanding({
                       color: "#E2E8F0",
                     }}
                   >
-                    <IconSparkles size={15} color="#5EEAD4" />
-                    Pedido do cliente no Meta Muse
+                    <IconSmartphone size={15} color="#5EEAD4" />
+                    Experiência do seu cliente ({active.label})
                   </span>
                   <span style={{ fontSize: "11px", color: "#5EEAD4", fontWeight: 600 }}>
-                    Encontrado na hora
+                    Sem esperar no Zap
                   </span>
                 </div>
                 <p
@@ -439,19 +380,15 @@ export function FlowSyncLanding({
                     color: "#F1F5F9",
                   }}
                 >
-                  &ldquo;{active.musePrompt}&rdquo;
+                  {active.customerAction}
                 </p>
               </div>
 
-              {/* Bridge Connector */}
               <div className="fs-bridge-connector">
                 <IconZap size={15} color="#5EEAD4" />
-                <span>
-                  Ponte FlowSyncApps: Agenda ao vivo + App PWA + {active.fiscalTag}
-                </span>
+                <span>{active.highlightTag}</span>
               </div>
 
-              {/* Step 2: Business White-Label App Confirmation + 1-Click NFS-e */}
               <div
                 style={{
                   backgroundColor: "#0D0F16",
@@ -493,7 +430,7 @@ export function FlowSyncLanding({
                     }}
                   >
                     <IconCheck size={13} color="#4ADE80" />
-                    Agendado
+                    Confirmado
                   </span>
                 </div>
 
@@ -547,8 +484,8 @@ export function FlowSyncLanding({
                   }}
                 >
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#CBD5E1" }}>
-                    <IconFileText size={14} color="#5EEAD4" />
-                    {active.fiscalTag} em 1 clique
+                    <IconSparkles size={14} color="#5EEAD4" />
+                    Pronto para Google e Meta Muse
                   </span>
                   <Link
                     href={active.demoHref}
@@ -558,7 +495,7 @@ export function FlowSyncLanding({
                       textDecoration: "none",
                     }}
                   >
-                    Abrir App {active.label} →
+                    Testar App ao Vivo →
                   </Link>
                 </div>
               </div>
@@ -567,428 +504,203 @@ export function FlowSyncLanding({
         </div>
       </section>
 
-      {/* SECTION 2: REFORMA 2027 & CNPJ TÉCNICO — IN PLAIN PORTUGUESE */}
+      {/* BEFORE VS AFTER — Concrete Pain for Barbershops & Pet Shops */}
       <section
-        id="nota-fiscal"
+        id="porque-proprio"
         className="fs-section"
-        style={{ backgroundColor: "#FFFFFF", borderBottom: "1px solid #E5E7EB" }}
+        style={{ backgroundColor: "#FFFFFF" }}
       >
         <div className="fs-container">
-          <div style={{ maxWidth: "740px", marginBottom: "40px" }}>
+          <div style={{ maxWidth: "700px", marginBottom: "40px" }}>
             <h2
               className="fs-display"
               style={{
                 margin: "0 0 12px",
                 fontSize: "clamp(26px, 3.6vw, 38px)",
                 fontWeight: 800,
+                color: "#111827",
                 lineHeight: 1.15,
               }}
             >
-              A nova regra da nota fiscal chegou. Você não precisa sofrer para ficar em dia.
+              Chega de perder cliente no WhatsApp ou pagar caro em app que mostra seu concorrente.
             </h2>
             <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
-              Com a Reforma Tributária de 2027, <strong>trabalhadores informais (como diaristas e autônomos)</strong>,{" "}
-              <strong>MEIs</strong> e <strong>profissionais liberais</strong> passam a lidar com{" "}
-              <strong>CNPJ Técnico</strong> e <strong>NFS-e Padrão Nacional</strong>. A FlowSyncApps transforma essa burocracia em 3 passos simples no celular — sem precisar de computador nem sistema complicado.
-            </p>
-          </div>
-
-          <div className="fs-pillars-grid">
-            <div
-              style={{
-                backgroundColor: "#FAFBFD",
-                border: "1px solid #E4E8F0",
-                borderRadius: "16px",
-                padding: "24px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-              }}
-            >
-              <div
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "10px",
-                  backgroundColor: "#EBF0FF",
-                  color: "#3157D5",
-                  fontWeight: 800,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                1
-              </div>
-              <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>
-                Configure tudo sozinho em 5 minutos
-              </h3>
-              <p style={{ margin: 0, fontSize: "14px", color: "#4B5563", lineHeight: 1.6 }}>
-                Cadastre seu nome, serviços, preços e informe se você é <strong>autônomo (CNPJ Técnico)</strong>,{" "}
-                <strong>MEI</strong>, <strong>Simples</strong> ou <strong>Saúde (com redução de 60%)</strong>. Travou em algum passo? Chame nosso suporte humano.
-              </p>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: "#FAFBFD",
-                border: "1px solid #E4E8F0",
-                borderRadius: "16px",
-                padding: "24px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-              }}
-            >
-              <div
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "10px",
-                  backgroundColor: "#E6F7F6",
-                  color: "#15A6A0",
-                  fontWeight: 800,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                2
-              </div>
-              <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>
-                Seja encontrado e feche horários 24h
-              </h3>
-              <p style={{ margin: 0, fontSize: "14px", color: "#4B5563", lineHeight: 1.6 }}>
-                Seu trabalho ganha página própria e <strong>App PWA</strong> instalável, já estruturado para o{" "}
-                <strong>Meta Muse</strong> e o Google. O cliente escolhe o dia, o horário e confirma sem você parar o atendimento.
-              </p>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: "#FAFBFD",
-                border: "1px solid #E4E8F0",
-                borderRadius: "16px",
-                padding: "24px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "10px",
-              }}
-            >
-              <div
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "10px",
-                  backgroundColor: "#FEF5E6",
-                  color: "#B45309",
-                  fontWeight: 800,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                3
-              </div>
-              <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700 }}>
-                Terminou o serviço? Emita a NFS-e em 1 clique
-              </h3>
-              <p style={{ margin: 0, fontSize: "14px", color: "#4B5563", lineHeight: 1.6 }}>
-                Direto no agendamento concluído, toque em <strong>&ldquo;Emitir NFS-e&rdquo;</strong>. O app preenche código NBS, dados do cliente e regras de IBS/CBS automaticamente, sem risco de nota duplicada.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 3: BEFORE VS AFTER */}
-      <section id="porque-muse" className="fs-section">
-        <div className="fs-container">
-          <div style={{ maxWidth: "680px", marginBottom: "40px" }}>
-            <h2
-              className="fs-display"
-              style={{
-                margin: "0 0 12px",
-                fontSize: "clamp(26px, 3.6vw, 38px)",
-                fontWeight: 800,
-                lineHeight: 1.15,
-              }}
-            >
-              Quem se profissionaliza agora sai na frente — e cobra o que merece.
-            </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
-              Clientes confiam e pagam mais por profissionais organizados, fáceis de agendar e que emitem nota fiscal na hora.
-            </p>
-          </div>
-
-          <div className="fs-contrast-grid">
-            <div
-              style={{
-                backgroundColor: "#FFFFFF",
-                border: "1px solid #E5E7EB",
-                borderRadius: "16px",
-                padding: "28px",
-              }}
-            >
-              <h3 style={{ margin: "0 0 14px", fontSize: "19px", fontWeight: 700, color: "#991B1B" }}>
-                Trabalhando no improviso hoje
-              </h3>
-              <ul
-                style={{
-                  margin: 0,
-                  paddingLeft: "18px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                  fontSize: "15px",
-                  color: "#4B5563",
-                  lineHeight: 1.55,
-                }}
-              >
-                <li>Invisível quando o cliente pede indicação para o Meta Muse ou Google.</li>
-                <li>Perde clientes porque não consegue responder WhatsApp enquanto trabalha.</li>
-                <li>Furos de última hora sem lembrete e sem sinal via Pix.</li>
-                <li>Medo e dor de cabeça toda vez que o cliente pede nota fiscal ou com as novas regras do CNPJ Técnico.</li>
-              </ul>
-            </div>
-
-            <div
-              style={{
-                backgroundColor: "#0F172A",
-                color: "#F8FAFC",
-                border: "1px solid #1E293B",
-                borderRadius: "16px",
-                padding: "28px",
-              }}
-            >
-              <h3 style={{ margin: "0 0 14px", fontSize: "19px", fontWeight: 700, color: "#5EEAD4" }}>
-                Trabalhando com a FlowSyncApps
-              </h3>
-              <ul
-                style={{
-                  margin: 0,
-                  paddingLeft: "18px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "12px",
-                  fontSize: "15px",
-                  color: "#CBD5E1",
-                  lineHeight: 1.55,
-                }}
-              >
-                <li>Seu app próprio no celular do cliente — sem mostrar concorrentes ao lado.</li>
-                <li>Pronto para ser encontrado e agendado pelo Meta Muse 24 horas por dia.</li>
-                <li>Lembretes automáticos no WhatsApp + sinal Pix acabando com os furos.</li>
-                <li>Emissão da NFS-e Padrão Nacional (MEI, Simples ou CNPJ Técnico) em 1 clique — e suporte humano se precisar!</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 4: VERTICALS SHOWCASE */}
-      <section
-        id="segmentos"
-        className="fs-section"
-        style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E5E7EB", borderBottom: "1px solid #E5E7EB" }}
-      >
-        <div className="fs-container">
-          <div style={{ maxWidth: "680px", marginBottom: "36px" }}>
-            <h2
-              className="fs-display"
-              style={{
-                margin: "0 0 10px",
-                fontSize: "clamp(26px, 3.6vw, 36px)",
-                fontWeight: 800,
-              }}
-            >
-              Para trabalhadores autônomos, negócios locais e profissionais liberais.
-            </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.6 }}>
-              Teste agora uma demonstração real clicando no segmento que mais combina com o seu trabalho:
+              Em aplicativos de marketplace, você paga mensalidade alta e seu cliente
+              vê a barbearia ou pet shop da esquina logo abaixo. No FlowSyncApps, o
+              aplicativo instalado no celular do cliente é <strong>100% seu</strong>.
             </p>
           </div>
 
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: "16px",
+              gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+              gap: "20px",
             }}
           >
-            {VERTICALS.map((v) => (
+            <div className="fs-compare-card" data-tone="before">
+              <div style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C", marginBottom: "12px" }}>
+                Sem aplicativo próprio hoje
+              </div>
+              <h3 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700, color: "#111827" }}>
+                Furos na sexta/sábado e 1h por dia respondendo WhatsApp
+              </h3>
+              <ul style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "14px", color: "#4B5563", lineHeight: 1.55 }}>
+                <li>Cliente manda &ldquo;tem horário hoje?&rdquo; às 22h, ninguém responde e ele marca em outro lugar.</li>
+                <li>Até 20% de faltas (no-show) no fim de semana por falta de lembrete e sinal via Pix.</li>
+                <li>Planilha manual toda sexta para fechar caixa e calcular comissão de cada profissional.</li>
+                <li>No Pet Shop, falta saber o porte e alergias do pet antes de encaixar no banho &amp; tosa.</li>
+              </ul>
+            </div>
+
+            <div className="fs-compare-card" data-tone="after">
+              <div style={{ fontSize: "13px", fontWeight: 700, color: "#0F766E", marginBottom: "12px" }}>
+                Com o seu App FlowSyncApps
+              </div>
+              <h3 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700, color: "#111827" }}>
+                App instalado no celular do cliente + caixa e comissões no automático
+              </h3>
+              <ul style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "14px", color: "#1F2937", lineHeight: 1.55 }}>
+                <li><strong>App próprio instalável (PWA):</strong> seu logo na tela inicial do cliente, sem concorrentes.</li>
+                <li><strong>Lembrete automático no WhatsApp + Sinal via Pix:</strong> reduz faltas drasticamente.</li>
+                <li><strong>Remarcação em 2 toques pelo cliente:</strong> libera a vaga automaticamente na sua agenda.</li>
+                <li><strong>Resumo de caixa e comissões + Ficha do Pet:</strong> aposenta a planilha de vez.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS IN 3 SIMPLE STEPS */}
+      <section
+        id="como-funciona"
+        className="fs-section"
+        style={{ backgroundColor: "#F7F9FC", borderTop: "1px solid #E4E8F0" }}
+      >
+        <div className="fs-container">
+          <div style={{ maxWidth: "680px", marginBottom: "36px" }}>
+            <h2
+              className="fs-display"
+              style={{
+                margin: "0 0 12px",
+                fontSize: "clamp(26px, 3.6vw, 38px)",
+                fontWeight: 800,
+                color: "#111827",
+                lineHeight: 1.15,
+              }}
+            >
+              No ar em 1 minuto — e com suporte humano no WhatsApp no Dia 0.
+            </h2>
+            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
+              Sem sistemas complicados. Você cria tudo sozinho pelo celular e, se
+              quiser ajuda para cadastrar seus serviços ou ativar no Google Mapas,
+              nossa equipe te atende no WhatsApp.
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              gap: "18px",
+            }}
+          >
+            {[
+              {
+                Icon: IconSmartphone,
+                step: "1. Crie em 1 minuto",
+                desc: "Escolha Barbearia, Pet Shop ou Salão, digite seu nome e o app já nasce com 3 serviços prontos para editar e sua cor de marca.",
+              },
+              {
+                Icon: IconCalendar,
+                step: "2. Compartilhe no WhatsApp e Instagram",
+                desc: "Mande seu link para os clientes fixos. Eles instalam seu app no Android ou iPhone e agendam sem precisar criar senha.",
+              },
+              {
+                Icon: IconGlobe,
+                step: "3. Receba agendamentos 24h (+ Meta Muse)",
+                desc: "Cada reserva cai na agenda visual, calcula comissões automaticamente, dispara aviso no WhatsApp e já fica estruturada para o Google e o Meta Muse.",
+              },
+            ].map(({ Icon, step, desc }) => (
               <div
-                key={v.id}
+                key={step}
                 style={{
-                  backgroundColor: "#FAFBFD",
+                  backgroundColor: "#FFFFFF",
                   border: "1px solid #E4E8F0",
-                  borderRadius: "14px",
-                  padding: "20px",
+                  borderRadius: "16px",
+                  padding: "24px",
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: "space-between",
-                  gap: "14px",
+                  gap: "12px",
                 }}
               >
-                <div>
-                  <div
-                    style={{
-                      width: "10px",
-                      height: "10px",
-                      borderRadius: "999px",
-                      backgroundColor: v.accent,
-                      marginBottom: "12px",
-                    }}
-                  />
-                  <h3 style={{ margin: "0 0 6px", fontSize: "17px", fontWeight: 700 }}>
-                    {v.label}
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "13px", color: "#4B5563", lineHeight: 1.55 }}>
-                    <strong>{v.serviceName}</strong> • {v.fiscalTag}.
-                  </p>
-                </div>
                 <div
                   style={{
+                    width: "40px",
+                    height: "40px",
+                    borderRadius: "10px",
+                    backgroundColor: "#EBF0FF",
                     display: "flex",
-                    justifyContent: "space-between",
                     alignItems: "center",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    color: "#667085",
+                    justifyContent: "center",
                   }}
                 >
-                  <span>{v.price}</span>
-                  <Link
-                    href={v.demoHref}
-                    style={{ color: "#3157D5", textDecoration: "none", fontWeight: 700 }}
-                  >
-                    Testar Demo →
-                  </Link>
+                  <Icon size={20} color="#3157D5" />
                 </div>
+                <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700, color: "#111827" }}>
+                  {step}
+                </h3>
+                <p style={{ margin: 0, fontSize: "14px", color: "#4B5563", lineHeight: 1.6 }}>
+                  {desc}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* SECTION 5: DAILY ROI PILLARS */}
-      <section id="recursos" className="fs-section">
+      {/* PLANS — CAC-Healthy Pro Pricing + Annual Pix Offer */}
+      <section
+        id="planos"
+        className="fs-section"
+        style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E4E8F0" }}
+      >
         <div className="fs-container">
           <div style={{ maxWidth: "680px", marginBottom: "40px" }}>
             <h2
               className="fs-display"
               style={{
-                margin: "0 0 10px",
-                fontSize: "clamp(26px, 3.6vw, 36px)",
+                margin: "0 0 12px",
+                fontSize: "clamp(26px, 3.6vw, 38px)",
                 fontWeight: 800,
+                color: "#111827",
+                lineHeight: 1.15,
               }}
             >
-              Um único furo evitado ou 1 cliente novo do Muse já paga o mês inteiro.
+              1 único horário salvo de falta já paga o mês inteiro.
             </h2>
-          </div>
-
-          <div className="fs-pillars-grid">
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div
-                style={{
-                  width: "42px",
-                  height: "42px",
-                  borderRadius: "12px",
-                  backgroundColor: "#EBF0FF",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconSmartphone size={20} color="#3157D5" />
-              </div>
-              <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 700 }}>
-                Seu App no celular do cliente — sem concorrentes
-              </h3>
-              <p style={{ margin: 0, fontSize: "15px", color: "#4B5563", lineHeight: 1.6 }}>
-                Diferente de aplicativos que mostram outros profissionais do lado do seu nome, o PWA da FlowSyncApps coloca <strong>só o seu trabalho</strong> na tela inicial do cliente.
-              </p>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div
-                style={{
-                  width: "42px",
-                  height: "42px",
-                  borderRadius: "12px",
-                  backgroundColor: "#E6F7F6",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconCalendar size={20} color="#15A6A0" />
-              </div>
-              <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 700 }}>
-                Autonomia total + Suporte humano quando precisar
-              </h3>
-              <p style={{ margin: 0, fontSize: "15px", color: "#4B5563", lineHeight: 1.6 }}>
-                Tudo foi desenhado para você mexer sozinho no celular: abrir/fechar horários, mudar preços e emitir notas. E se tiver qualquer dúvida, nosso suporte te ajuda na hora.
-              </p>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div
-                style={{
-                  width: "42px",
-                  height: "42px",
-                  borderRadius: "12px",
-                  backgroundColor: "#FEF5E6",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconGlobe size={20} color="#B45309" />
-              </div>
-              <h3 style={{ margin: 0, fontSize: "19px", fontWeight: 700 }}>
-                Pronto para o Muse e para a Reforma Tributária
-              </h3>
-              <p style={{ margin: 0, fontSize: "15px", color: "#4B5563", lineHeight: 1.6 }}>
-                Visibilidade pronta para o <strong>Meta Muse</strong> + emissão em 1 clique da <strong>NFS-e Padrão Nacional</strong> (CNPJ Técnico, MEI, Simples, NBS e redução de 60% na Saúde).
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 6: ACCESSIBLE VOLUME PRICING */}
-      <section
-        id="planos"
-        className="fs-section"
-        style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E5E7EB" }}
-      >
-        <div className="fs-container">
-          <div style={{ maxWidth: "660px", marginBottom: "40px" }}>
-            <h2
-              className="fs-display"
-              style={{
-                margin: "0 0 10px",
-                fontSize: "clamp(26px, 3.6vw, 36px)",
-                fontWeight: 800,
-              }}
-            >
-              Preço justo para quem trabalha por conta própria.
-            </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.6 }}>
-              Teste <strong>14 dias grátis</strong>, com <strong>zero taxa de implantação</strong> e sem fidelidade. Configure sozinho agora — e acione nosso suporte se precisar de uma mão!
+            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
+              Comece com <strong>7 dias grátis</strong> e ativação assistida no
+              WhatsApp. Zero taxa de implantação e zero comissão sobre os seus
+              serviços.
             </p>
           </div>
 
-          <div className="fs-pricing-grid">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+              gap: "20px",
+            }}
+          >
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
                 style={{
-                  backgroundColor: plan.highlight ? "#0B0D12" : "#FAFBFD",
-                  color: plan.highlight ? "#F8FAFC" : "#111827",
+                  backgroundColor: plan.highlight ? "#0F1219" : "#F7F9FC",
+                  color: plan.highlight ? "#FFFFFF" : "#111827",
                   border: plan.highlight
-                    ? "1px solid #3157D5"
+                    ? "1.5px solid #3157D5"
                     : "1px solid #E4E8F0",
                   borderRadius: "18px",
                   padding: "28px 24px",
@@ -1004,8 +716,8 @@ export function FlowSyncLanding({
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
-                      gap: "8px",
                       marginBottom: "10px",
+                      gap: "8px",
                     }}
                   >
                     <h3 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>
@@ -1019,6 +731,7 @@ export function FlowSyncLanding({
                         color: plan.highlight ? "#FFFFFF" : "#3157D5",
                         fontSize: "11px",
                         fontWeight: 700,
+                        whiteSpace: "nowrap",
                       }}
                     >
                       {plan.badge}
@@ -1045,7 +758,7 @@ export function FlowSyncLanding({
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      {plan.monthly}
+                      {plan.price}
                       <span
                         style={{
                           fontSize: "14px",
@@ -1053,7 +766,7 @@ export function FlowSyncLanding({
                           opacity: 0.7,
                         }}
                       >
-                        /mês
+                        {plan.period}
                       </span>
                     </div>
                     <div
@@ -1064,7 +777,7 @@ export function FlowSyncLanding({
                         marginTop: "4px",
                       }}
                     >
-                      Sem taxa de implantação • 14 dias grátis
+                      {plan.subline}
                     </div>
                   </div>
 
@@ -1116,17 +829,17 @@ export function FlowSyncLanding({
                         }
                   }
                 >
-                  Testar 14 Dias Grátis
+                  {plan.cta}
                 </Link>
               </div>
             ))}
           </div>
 
-          {/* Optional Assisted Support Banner */}
+          {/* Transparent Roadmap Note (Honest Fase 2 NFS-e — zero false promises) */}
           <div
             style={{
               marginTop: "24px",
-              padding: "20px 24px",
+              padding: "18px 22px",
               borderRadius: "14px",
               backgroundColor: "#F7F9FC",
               border: "1px solid #E4E8F0",
@@ -1137,12 +850,12 @@ export function FlowSyncLanding({
               gap: "14px",
             }}
           >
-            <div style={{ maxWidth: "680px" }}>
-              <strong style={{ fontSize: "15px", color: "#111827" }}>
-                Quer ajuda para deixar tudo configurado sem perder tempo?
+            <div style={{ maxWidth: "740px" }}>
+              <strong style={{ fontSize: "14px", color: "#111827" }}>
+                Em breve (Fase 2): Emissão oficial de NFS-e Padrão Nacional integrada
               </strong>
-              <p style={{ margin: "4px 0 0", fontSize: "14px", color: "#4B5563" }}>
-                Você pode montar tudo sozinho grátis nos 14 dias — ou contratar nossa <strong>Configuração Assistida (R$ 199 único opcional)</strong>: cadastramos seus serviços, configuramos seu domínio próprio e orientamos seu perfil fiscal e Google Meu Negócio.
+              <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#4B5563", lineHeight: 1.55 }}>
+                Hoje você já conta com <strong>comprovante de atendimento e relatório de caixa/comissões</strong> (sem valor fiscal; não substitui contador). Assinantes da Fase 1 têm acesso antecipado gratuito à ativação da emissão oficial de NFS-e assim que homologada.
               </p>
             </div>
             <Link
@@ -1158,7 +871,7 @@ export function FlowSyncLanding({
                 whiteSpace: "nowrap",
               }}
             >
-              Começar Agora
+              Garantir 7 Dias Grátis
             </Link>
           </div>
         </div>
@@ -1192,7 +905,7 @@ export function FlowSyncLanding({
               lineHeight: 1.12,
             }}
           >
-            Trabalhe com liberdade, seja visto pelo Muse e fique em dia com a nota fiscal.
+            Coloque o app do seu negócio na tela do seu cliente hoje.
           </h2>
           <p
             style={{
@@ -1203,15 +916,16 @@ export function FlowSyncLanding({
               lineHeight: 1.6,
             }}
           >
-            Crie sua conta em 2 minutos, teste 14 dias grátis e conte com o nosso suporte humano sempre que precisar.
+            Crie em 1 minuto, teste 7 dias grátis com suporte humano no WhatsApp e
+            pare de perder horários por falta de confirmação.
           </p>
           <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center", paddingTop: "8px" }}>
             <Link href="/admin" className="fs-hero-cta fs-hero-cta-primary">
-              Criar Minha Conta Grátis
+              Criar Meu App Agora
               <IconArrowRight size={17} color="#FFFFFF" />
             </Link>
             <Link href={active.demoHref} className="fs-hero-cta fs-hero-cta-ghost">
-              Ver Demonstração ({active.label})
+              Testar Demo ({active.label})
             </Link>
           </div>
         </div>
@@ -1240,18 +954,18 @@ export function FlowSyncLanding({
           <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
             <IconShield size={15} color="#5EEAD4" />
             <span>
-              <strong style={{ color: "#FFFFFF" }}>FlowSyncApps</strong> — Seu trabalho conectado ao futuro.
+              <strong style={{ color: "#FFFFFF" }}>FlowSyncApps</strong> — Seu app próprio, sua agenda cheia.
             </span>
           </div>
-          <div style={{ display: "flex", gap: "18px" }}>
-            <Link href="/demo/diarista" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Demo Diarista
-            </Link>
+          <div style={{ display: "flex", gap: "18px", flexWrap: "wrap" }}>
             <Link href="/demo" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Demo Barbearia
             </Link>
             <Link href="/demo/petshop" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Demo Pet Shop
+            </Link>
+            <Link href="/profissionais" style={{ color: "#94A3B8", textDecoration: "none" }}>
+              Diretório Público
             </Link>
             <Link href="/admin" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Painel Admin

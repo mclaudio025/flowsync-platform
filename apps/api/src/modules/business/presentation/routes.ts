@@ -286,6 +286,99 @@ export async function registerBusinessRoutes(
     },
   );
 
+  app.post<{
+    Params: { slug: string; bookingId: string };
+    Body: { customer_phone?: string };
+  }>(
+    "/api/v1/public/businesses/:slug/bookings/:bookingId/cancel",
+    async (req, reply) => {
+      const storefront = await platformRepo.resolvePublicStorefrontBySlug(
+        req.params.slug,
+      );
+      if (!storefront) {
+        return reply
+          .status(404)
+          .send(
+            createErrorEnvelope(
+              "RESOURCE_NOT_FOUND",
+              "Estabelecimento não encontrado ou não público.",
+              req.id,
+            ),
+          );
+      }
+
+      const rawPhone = (req.body?.customer_phone ?? "").replace(/\D/g, "");
+      if (rawPhone.length < 8) {
+        return reply
+          .status(422)
+          .send(
+            createErrorEnvelope(
+              "VALIDATION_ERROR",
+              "Informe o telefone cadastrado no agendamento para cancelar.",
+              req.id,
+            ),
+          );
+      }
+
+      const allBookings = await businessRepo.listBookings(
+        storefront.organization_id,
+      );
+      const target = allBookings.find((b) => b.id === req.params.bookingId);
+      if (!target) {
+        return reply
+          .status(404)
+          .send(
+            createErrorEnvelope(
+              "RESOURCE_NOT_FOUND",
+              "Agendamento não encontrado.",
+              req.id,
+            ),
+          );
+      }
+
+      const targetDigits = target.customer_phone.replace(/\D/g, "");
+      if (!targetDigits || targetDigits.slice(-8) !== rawPhone.slice(-8)) {
+        return reply
+          .status(403)
+          .send(
+            createErrorEnvelope(
+              "FORBIDDEN",
+              "Telefone não confere com o titular do agendamento.",
+              req.id,
+            ),
+          );
+      }
+
+      const cancelled = await businessRepo.cancelBooking(
+        storefront.organization_id,
+        req.params.bookingId,
+      );
+
+      await platformRepo.appendAuditLog({
+        organization_id: storefront.organization_id,
+        actor_type: "system",
+        actor_id: cancelled.customer_id,
+        action: "booking.cancelled",
+        resource_type: "booking",
+        resource_id: cancelled.id,
+        metadata: {
+          source: "pwa_customer",
+          date: cancelled.date,
+          start_time: cancelled.start_time,
+        },
+      });
+
+      dispatchBookingWebhook({
+        event: "booking.cancelled",
+        organizationId: storefront.organization_id,
+        storefront,
+        booking: cancelled,
+      });
+
+      return createSuccessEnvelope({ booking: cancelled }, req.id);
+    },
+  );
+
   // ============================================================================
   // Authenticated Admin Business Core Endpoints
   // ============================================================================

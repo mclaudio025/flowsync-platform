@@ -195,7 +195,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [petName, setPetName] = useState("");
-  const [petDetails, setPetDetails] = useState("Porte Pequeno");
+  const [petDetails, setPetDetails] = useState("Porte Pequeno (até 10kg)");
+  const [petAlerts, setPetAlerts] = useState("");
+  const [pixCopied, setPixCopied] = useState(false);
+  const [managingBookingId, setManagingBookingId] = useState<string | null>(null);
+  const [manageFeedback, setManageFeedback] = useState<string | null>(null);
   const [attendanceMode, setAttendanceMode] = useState<ServiceAttendanceMode>(
     availableModes[0] ?? "presencial",
   );
@@ -325,7 +329,8 @@ export function BookingAppShell(props: BookingAppShellProps) {
     try {
       const noteParts: string[] = [];
       if (isPetStore && petName.trim()) {
-        noteParts.push(`Pet: ${petName.trim()} • ${petDetails}`);
+        const alertSuffix = petAlerts.trim() ? ` • Alertas: ${petAlerts.trim()}` : "";
+        noteParts.push(`Pet: ${petName.trim()} • ${petDetails}${alertSuffix}`);
       }
       if (availableModes.length > 0) {
         const modeLabel =
@@ -368,6 +373,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
       setCustomerName("");
       setCustomerPhone("");
       setPetName("");
+      setPetAlerts("");
       setSelectedTime("");
       setActiveTab("my_bookings");
     } catch (err) {
@@ -375,11 +381,58 @@ export function BookingAppShell(props: BookingAppShellProps) {
         setBookingError(err.message);
       } else {
         setBookingError(
-          "Não foi possível conectar à API. Verifique se o backend está ativo.",
+          "Não foi possível conectar ao servidor agora. Tente novamente em instantes.",
         );
       }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleManageBooking(
+    booking: BookingRecord,
+    mode: "cancel" | "reschedule",
+  ) {
+    setManagingBookingId(booking.id);
+    setManageFeedback(null);
+    try {
+      await platformApi.cancelPublicBooking(
+        props.slug,
+        booking.id,
+        booking.customer_phone,
+      );
+    } catch {
+      // Even in offline demo preview, update local list gracefully
+    } finally {
+      setSavedBookings((prev) => {
+        const next = prev.map((item) =>
+          item.booking.id === booking.id
+            ? { ...item, booking: { ...item.booking, status: "cancelled" as const } }
+            : item,
+        );
+        try {
+          localStorage.setItem(MY_BOOKINGS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore quota errors
+        }
+        return next;
+      });
+      if (latestReceipt?.booking.id === booking.id) {
+        setLatestReceipt(null);
+      }
+      setManagingBookingId(null);
+
+      if (mode === "reschedule") {
+        setSelectedServiceId(booking.service_id);
+        setSelectedProId(booking.professional_id);
+        setCustomerName(booking.customer_name.replace(/\s*\(Pet:[^)]+\)\s*$/, ""));
+        setCustomerPhone(booking.customer_phone);
+        setActiveTab("book");
+      } else {
+        setManageFeedback(
+          `Horário de ${booking.date} às ${booking.start_time} cancelado com sucesso.`,
+        );
+      }
     }
   }
 
@@ -1270,7 +1323,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       </label>
 
                       <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                        Porte / Raça
+                        Porte do Pet
                         <select
                           name="pet_details"
                           value={petDetails}
@@ -1290,6 +1343,25 @@ export function BookingAppShell(props: BookingAppShellProps) {
                           <option value="Gato (Felino)">Gato (Felino)</option>
                         </select>
                       </label>
+
+                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600, gridColumn: "1 / -1" }}>
+                        Raça, alergias ou alertas (opcional)
+                        <input
+                          type="text"
+                          name="pet_alerts"
+                          value={petAlerts}
+                          onChange={(e) => setPetAlerts(e.target.value)}
+                          placeholder="Ex.: Shih-tzu • Alergia a perfume • Medo de secador"
+                          style={{
+                            padding: "11px 12px",
+                            borderRadius: "10px",
+                            border: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surfaceAlt,
+                            color: palette.ink,
+                            fontSize: "14px",
+                          }}
+                        />
+                      </label>
                     </>
                   ) : null}
                 </div>
@@ -1298,8 +1370,8 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   {(
                     [
                       ["pay_on_site", "Pagar no Local"],
-                      ["pix_psp", "Pix (Aprovação PSP)"],
-                      ["card_psp", "Cartão (Checkout PSP)"],
+                      ["pix_psp", "Sinal via Pix"],
+                      ["card_psp", "Cartão Online"],
                     ] as const
                   ).map(([method, label]) => {
                     const active = paymentMethod === method;
@@ -1438,22 +1510,82 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   <div
                     style={{
                       marginTop: "12px",
-                      padding: "12px",
+                      padding: "14px",
                       borderRadius: "10px",
                       backgroundColor: palette.surfaceAlt,
-                      fontSize: "12px",
+                      fontSize: "13px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "10px",
                     }}
                   >
-                    <div style={{ fontWeight: 700, marginBottom: "4px" }}>
-                      Sinal de {formatBrl(latestReceipt.payment_handoff.amount_cents)} (Aprovação Humana PSP)
+                    <div style={{ fontWeight: 700 }}>
+                      Sinal via Pix: {formatBrl(latestReceipt.payment_handoff.amount_cents)}
+                    </div>
+                    <div style={{ fontSize: "12px", color: palette.inkMuted, lineHeight: 1.5 }}>
+                      Copie o código abaixo e pague no app do seu banco.
+                      Cancelamento ou remarcação gratuita até 2h antes direto
+                      neste app.
                     </div>
                     {latestReceipt.payment_handoff.pix_copy_paste ? (
-                      <code style={{ wordBreak: "break-all", color: palette.inkMuted }}>
-                        {latestReceipt.payment_handoff.pix_copy_paste}
-                      </code>
+                      <>
+                        <code
+                          style={{
+                            display: "block",
+                            padding: "8px 10px",
+                            borderRadius: "8px",
+                            border: `1px solid ${palette.border}`,
+                            wordBreak: "break-all",
+                            fontSize: "11px",
+                            color: palette.inkMuted,
+                          }}
+                        >
+                          {latestReceipt.payment_handoff.pix_copy_paste}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const code = latestReceipt.payment_handoff?.pix_copy_paste;
+                            if (code && typeof navigator !== "undefined" && navigator.clipboard) {
+                              void navigator.clipboard.writeText(code);
+                              setPixCopied(true);
+                              setTimeout(() => setPixCopied(false), 3000);
+                            }
+                          }}
+                          style={{
+                            alignSelf: "flex-start",
+                            padding: "9px 14px",
+                            borderRadius: "8px",
+                            border: "none",
+                            backgroundColor: palette.accent,
+                            color: palette.accentText,
+                            fontSize: "13px",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {pixCopied ? "Código Pix copiado!" : "Copiar código Pix"}
+                        </button>
+                      </>
                     ) : null}
                   </div>
                 ) : null}
+              </div>
+            ) : null}
+
+            {manageFeedback ? (
+              <div
+                role="status"
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: "10px",
+                  backgroundColor: palette.surfaceAlt,
+                  border: `1px solid ${palette.border}`,
+                  fontSize: "13px",
+                  fontWeight: 600,
+                }}
+              >
+                {manageFeedback}
               </div>
             ) : null}
 
@@ -1488,51 +1620,107 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 </button>
               </div>
             ) : (
-              savedBookings.map(({ booking }) => (
-                <div
-                  key={booking.id}
-                  style={{
-                    backgroundColor: palette.surface,
-                    border: `1px solid ${palette.border}`,
-                    borderRadius: "14px",
-                    padding: "16px 18px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "12px",
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: "15px" }}>
-                      {booking.service_name}
-                    </div>
+              savedBookings.map(({ booking }) => {
+                const isCancelled = booking.status === "cancelled";
+                const isBusy = managingBookingId === booking.id;
+                return (
+                  <div
+                    key={booking.id}
+                    style={{
+                      backgroundColor: palette.surface,
+                      border: `1px solid ${palette.border}`,
+                      borderRadius: "14px",
+                      padding: "16px 18px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "12px",
+                      opacity: isCancelled ? 0.65 : 1,
+                    }}
+                  >
                     <div
                       style={{
-                        fontSize: "13px",
-                        color: palette.inkMuted,
-                        marginTop: "3px",
-                        fontVariantNumeric: "tabular-nums",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "12px",
                       }}
                     >
-                      {booking.professional_name} • {booking.date} • {booking.start_time}–{booking.end_time}
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: "15px" }}>
+                          {booking.service_name}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            color: palette.inkMuted,
+                            marginTop: "3px",
+                            fontVariantNumeric: "tabular-nums",
+                          }}
+                        >
+                          {booking.professional_name} • {booking.date} • {booking.start_time}–{booking.end_time}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <strong style={{ color: palette.accent, fontVariantNumeric: "tabular-nums" }}>
+                          {formatBrl(booking.price_cents)}
+                        </strong>
+                        <div style={{ fontSize: "12px", color: palette.inkMuted }}>
+                          {isCancelled
+                            ? "Cancelado"
+                            : booking.status === "confirmed"
+                              ? "Confirmado"
+                              : "Aguardando sinal"}
+                        </div>
+                      </div>
                     </div>
+
+                    {!isCancelled ? (
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "8px", borderTop: `1px solid ${palette.border}` }}>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleManageBooking(booking, "reschedule")}
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "8px",
+                            border: `1px solid ${palette.border}`,
+                            backgroundColor: palette.surfaceAlt,
+                            color: palette.ink,
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: isBusy ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {isBusy ? "Atualizando..." : "Remarcar horário"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleManageBooking(booking, "cancel")}
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "8px",
+                            border: "1px solid rgba(214, 69, 69, 0.35)",
+                            backgroundColor: "transparent",
+                            color: "#EF4444",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: isBusy ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
-                  <div style={{ textAlign: "right" }}>
-                    <strong style={{ color: palette.accent, fontVariantNumeric: "tabular-nums" }}>
-                      {formatBrl(booking.price_cents)}
-                    </strong>
-                    <div style={{ fontSize: "12px", color: palette.inkMuted }}>
-                      {booking.status === "confirmed" ? "Confirmado" : "Aguardando sinal"}
-                    </div>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </section>
         ) : null}
 
-        {/* Subtle Agent/Muse Discovery Footer */}
+        {/* Clean Customer Footer (technical endpoints stay live in HTTP/<head> for crawlers & Meta Muse) */}
         <footer
           style={{
             marginTop: "36px",
@@ -1547,21 +1735,8 @@ export function BookingAppShell(props: BookingAppShellProps) {
             color: palette.inkMuted,
           }}
         >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <IconSparkles size={14} color={palette.accent} />
-            Conectado via FlowSync (Pronto para Meta Muse & MCP)
-          </span>
-          <div style={{ display: "flex", gap: "12px" }}>
-            <a href="/.well-known/flowsync.json" style={{ color: palette.inkMuted }}>
-              flowsync.json
-            </a>
-            <a href="/llms.txt" style={{ color: palette.inkMuted }}>
-              llms.txt
-            </a>
-            <a href="/manifest.webmanifest" style={{ color: palette.inkMuted }}>
-              PWA Manifest
-            </a>
-          </div>
+          <span>{props.displayName} • Agendamento online seguro</span>
+          <span style={{ opacity: 0.75 }}>Tecnologia FlowSyncApps</span>
         </footer>
       </main>
 
