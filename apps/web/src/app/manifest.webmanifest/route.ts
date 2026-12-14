@@ -70,18 +70,33 @@ export async function GET(request: Request) {
   if (tenant.resolutionKind === "platform_root") {
     const rootManifest = {
       id: "/",
-      name: "FlowSyncApps",
+      name: "FlowSyncApps — Mapa de Profissionais",
       short_name: "FlowSyncApps",
       description:
-        "Aplicativo próprio (PWA), agenda online, conexão com Meta Muse e emissão de NFS-e 2027.",
-      start_url: "/?source=pwa",
+        "Encontre no mapa profissionais indicados no seu bairro com orçamento no WhatsApp e agendamento online.",
+      start_url: "/profissionais?source=pwa",
       scope: "/",
       display: "standalone",
       orientation: "portrait",
-      background_color: "#060B18",
-      theme_color: "#3157D5",
+      prefer_related_applications: false,
+      background_color: "#0B1014",
+      theme_color: "#0B1014",
       lang: "pt-BR",
-      categories: ["business", "productivity"],
+      categories: ["business", "lifestyle", "navigation"],
+      shortcuts: [
+        {
+          name: "Mapa de Profissionais",
+          short_name: "Mapa",
+          url: "/profissionais?source=pwa",
+          icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+        },
+        {
+          name: "Painel do Profissional",
+          short_name: "Painel",
+          url: "/admin?source=pwa",
+          icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+        },
+      ],
       icons: PNG_ICONS,
     };
 

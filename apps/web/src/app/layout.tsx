@@ -11,13 +11,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
   if (tenant.resolutionKind === "platform_root") {
     return {
-      title: "FlowSyncApps — Abra as portas do seu negócio para o Muse",
+      title: "FlowSyncApps — Mapa de Profissionais Indicados & App Próprio",
       description:
-        "Aplicativo PWA próprio, agenda inteligente e conexão direta com o Meta Muse e agentes de IA para cabeleireiros, barbearias, manicures, pet shops e negócios locais.",
+        "Encontre no mapa profissionais indicados no seu bairro (eletrônica, cabeleireiro, barbearia, pedreiro, diarista, marceneiro, pet shop) ou coloque seu negócio em destaque com app próprio e WhatsApp.",
       manifest: "/manifest.webmanifest",
       appleWebApp: {
         capable: true,
-        statusBarStyle: "default",
+        statusBarStyle: "black-translucent",
         title: "FlowSyncApps",
       },
       icons: {
@@ -51,7 +51,7 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     themeColor:
       tenant.resolutionKind === "platform_root"
-        ? "#0B0D12"
+        ? "#0B1014"
         : tenant.brand.brandPrimary,
     width: "device-width",
     initialScale: 1,

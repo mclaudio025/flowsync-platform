@@ -1,6 +1,9 @@
 .fs-landing {
   color: #111827;
   background-color: #fafbfd;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .fs-landing ::selection {
@@ -15,6 +18,7 @@
 
 .fs-container {
   max-width: 1140px;
+  width: 100%;
   margin: 0 auto;
   padding: 0 24px;
 }
@@ -31,12 +35,21 @@
 
 .fs-nav-inner {
   max-width: 1140px;
+  width: 100%;
   margin: 0 auto;
-  padding: 15px 24px;
+  padding: 14px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 12px;
+}
+
+.fs-nav-desktop-only {
+  display: inline-flex;
+}
+
+.fs-nav-mobile-map {
+  display: none;
 }
 
 .fs-nav-links {
@@ -195,18 +208,49 @@
 }
 
 @media (max-width: 960px) {
+  .fs-container {
+    padding: 0 16px;
+  }
+
+  .fs-nav-inner {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
   .fs-hero {
-    padding: 48px 0 64px;
+    padding: 36px 0 56px;
   }
 
   .fs-hero-grid,
   .fs-contrast-grid,
   .fs-pillars-grid,
   .fs-pricing-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .fs-nav-links {
+  .fs-hero-grid > *,
+  .fs-contrast-grid > *,
+  .fs-pillars-grid > *,
+  .fs-pricing-grid > * {
+    min-width: 0;
+  }
+
+  .fs-hero-cta {
+    width: 100%;
+    padding: 13px 16px;
+    font-size: 14px;
+  }
+
+  .fs-stage {
+    padding: 16px;
+  }
+
+  .fs-nav-links,
+  .fs-nav-desktop-only {
     display: none;
+  }
+
+  .fs-nav-mobile-map {
+    display: inline-flex;
   }
 }

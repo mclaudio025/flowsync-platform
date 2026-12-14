@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { DirectoryExplorer } from "@/components/directory/DirectoryExplorer";
 import { IconArrowRight, IconSparkles } from "@/components/icons";
+import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import {
   DIRECTORY_CATEGORIES,
   buildDirectoryItemListJsonLd,
@@ -49,15 +50,17 @@ export default async function PublicDirectoryPage({
   );
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background:
-          "radial-gradient(circle at top right, rgba(34,197,94,0.12), transparent 40%), #0B1014",
-        color: "#F8FAFC",
-        fontFamily: "var(--font-inter, Inter, system-ui, sans-serif)",
-      }}
-    >
+      <div
+        style={{
+          minHeight: "100vh",
+          maxWidth: "100%",
+          overflowX: "clip",
+          background:
+            "radial-gradient(circle at top right, rgba(34,197,94,0.12), transparent 40%), #0B1014",
+          color: "#F8FAFC",
+          fontFamily: "var(--font-inter, Inter, system-ui, sans-serif)",
+        }}
+      >
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -119,31 +122,31 @@ export default async function PublicDirectoryPage({
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "16px",
-              fontSize: "14px",
+              gap: "10px",
+              fontSize: "13px",
+              flexShrink: 0,
             }}
           >
-            <Link href="/" style={{ color: "#CBD5E1", textDecoration: "none" }}>
-              Início
-            </Link>
-            <Link
-              href="/profissionais"
-              style={{ color: "#22C55E", fontWeight: 700, textDecoration: "none" }}
-            >
-              Mapa de Profissionais
-            </Link>
+            <PwaInstallPrompt
+              appName="FlowSyncApps"
+              enabled={true}
+              accentColor="#22C55E"
+              accentText="#06120A"
+            />
             <Link
               href="/admin"
               style={{
-                backgroundColor: "#22C55E",
-                color: "#06120A",
-                padding: "9px 15px",
+                backgroundColor: "rgba(34, 197, 94, 0.14)",
+                border: "1px solid rgba(34, 197, 94, 0.35)",
+                color: "#4ADE80",
+                padding: "8px 12px",
                 borderRadius: "9px",
-                fontWeight: 800,
+                fontWeight: 700,
                 textDecoration: "none",
+                whiteSpace: "nowrap",
               }}
             >
-              Aparecer no Mapa
+              Anunciar
             </Link>
           </nav>
         </div>
@@ -153,7 +156,7 @@ export default async function PublicDirectoryPage({
         style={{
           maxWidth: "1160px",
           margin: "0 auto",
-          padding: "32px 20px 72px",
+          padding: "24px 16px 104px",
         }}
       >
         <section style={{ maxWidth: "780px", marginBottom: "24px" }}>
@@ -285,6 +288,88 @@ export default async function PublicDirectoryPage({
           </Link>
         </section>
       </main>
+
+      {/* Native-style PWA Bottom Navigation Bar */}
+      <nav
+        aria-label="Menu inferior do aplicativo"
+        style={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 650,
+          backgroundColor: "rgba(11, 16, 20, 0.96)",
+          backdropFilter: "blur(12px)",
+          borderTop: "1px solid rgba(148, 163, 184, 0.16)",
+          padding: "8px 12px max(8px, env(safe-area-inset-bottom))",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "560px",
+            margin: "0 auto",
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: "6px",
+          }}
+        >
+          <Link
+            href="/profissionais"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              color: "#22C55E",
+              backgroundColor: "rgba(34, 197, 94, 0.12)",
+              textDecoration: "none",
+              fontSize: "11px",
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>🗺️</span>
+            <span>Mapa</span>
+          </Link>
+          <Link
+            href="/admin"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              color: "#CBD5E1",
+              textDecoration: "none",
+              fontSize: "11px",
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>🏢</span>
+            <span>Sou Profissional</span>
+          </Link>
+          <Link
+            href="/"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              color: "#CBD5E1",
+              textDecoration: "none",
+              fontSize: "11px",
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>✨</span>
+            <span>Planos</span>
+          </Link>
+        </div>
+      </nav>
     </div>
   );
 }

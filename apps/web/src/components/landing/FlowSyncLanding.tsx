@@ -201,23 +201,49 @@ export function FlowSyncLanding({
             <a href="#planos">Planos</a>
           </nav>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+            <Link
+              href="/profissionais"
+              className="fs-nav-mobile-map"
+              style={{
+                backgroundColor: "#22C55E",
+                color: "#06120A",
+                textDecoration: "none",
+                fontSize: "12px",
+                fontWeight: 800,
+                padding: "8px 11px",
+                borderRadius: "9px",
+                whiteSpace: "nowrap",
+                alignItems: "center",
+                gap: "4px",
+              }}
+            >
+              🗺️ Mapa
+            </Link>
             <Link
               href="/admin"
               style={{
-                color: "#CBD5E1",
+                color: "#E2E8F0",
                 textDecoration: "none",
-                fontSize: "14px",
+                fontSize: "13px",
                 fontWeight: 600,
-                padding: "8px 12px",
+                padding: "8px 10px",
+                borderRadius: "8px",
+                border: "1px solid rgba(255,255,255,0.14)",
+                whiteSpace: "nowrap",
               }}
             >
               Entrar
             </Link>
             <Link
               href="/admin"
-              className="fs-hero-cta fs-hero-cta-primary"
-              style={{ padding: "9px 16px", fontSize: "13px", borderRadius: "10px" }}
+              className="fs-hero-cta fs-hero-cta-primary fs-nav-desktop-only"
+              style={{
+                padding: "9px 16px",
+                fontSize: "13px",
+                borderRadius: "10px",
+                whiteSpace: "nowrap",
+              }}
             >
               Testar 7 Dias Grátis
             </Link>
@@ -267,9 +293,21 @@ export function FlowSyncLanding({
                 encontrado no <strong style={{ color: "#FFFFFF" }}>Google e Meta Muse</strong>.
               </p>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", paddingTop: "4px" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", paddingTop: "4px" }}>
+                <Link
+                  href="/profissionais"
+                  className="fs-hero-cta"
+                  style={{
+                    backgroundColor: "#22C55E",
+                    color: "#06120A",
+                    border: "1px solid #4ADE80",
+                    boxShadow: "0 10px 28px rgba(34, 197, 94, 0.25)",
+                  }}
+                >
+                  🗺️ Abrir Mapa de Profissionais
+                </Link>
                 <Link href="/admin" className="fs-hero-cta fs-hero-cta-primary">
-                  Criar Meu App (7 Dias Grátis)
+                  Cadastrar Meu Negócio
                   <IconArrowRight size={17} color="#FFFFFF" />
                 </Link>
                 <Link href={active.demoHref} className="fs-hero-cta fs-hero-cta-ghost">
@@ -536,7 +574,7 @@ export function FlowSyncLanding({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
               gap: "20px",
             }}
           >
@@ -603,7 +641,7 @@ export function FlowSyncLanding({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
               gap: "18px",
             }}
           >
@@ -691,7 +729,7 @@ export function FlowSyncLanding({
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 270px), 1fr))",
               gap: "20px",
             }}
           >
