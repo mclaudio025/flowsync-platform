@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PublicStorefrontPayload } from "@flowsync/shared-types";
-import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import {
   findCategoryMetaBySlug,
   inferCategorySlugForBusiness,
@@ -18,7 +18,30 @@ interface ProfessionalsMapProps {
   height?: string;
 }
 
-const DEFAULT_CENTER: [number, number] = [-3.7319, -38.5267]; // Fortaleza, CE
+type VectorMapTheme = "liberty" | "dark" | "positron";
+
+const MAP_STYLES: Record<
+  VectorMapTheme,
+  { url: string; label: string; pitch: number }
+> = {
+  liberty: {
+    url: "https://tiles.openfreemap.org/styles/liberty",
+    label: "🏙️ 3D Ruas",
+    pitch: 34,
+  },
+  dark: {
+    url: "https://tiles.openfreemap.org/styles/dark",
+    label: "🌙 Escuro",
+    pitch: 18,
+  },
+  positron: {
+    url: "https://tiles.openfreemap.org/styles/positron",
+    label: "☀️ Limpo",
+    pitch: 0,
+  },
+};
+
+const DEFAULT_CENTER_LNG_LAT: [number, number] = [-38.5267, -3.7319]; // Fortaleza, CE
 
 function escapeHtml(text: string): string {
   return text
@@ -27,6 +50,23 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function buildCirclePolygon(
+  lng: number,
+  lat: number,
+  radiusMeters: number,
+  steps = 48,
+): [number, number][] {
+  const latDeg = radiusMeters / 111320;
+  const lngDeg =
+    radiusMeters / (111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const theta = (i / steps) * 2 * Math.PI;
+    ring.push([lng + lngDeg * Math.cos(theta), lat + latDeg * Math.sin(theta)]);
+  }
+  return ring;
 }
 
 export function ProfessionalsMap({
@@ -39,11 +79,13 @@ export function ProfessionalsMap({
   height = "400px",
 }: ProfessionalsMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<import("leaflet").Map | null>(null);
-  const tileLayerRef = useRef<import("leaflet").TileLayer | null>(null);
-  const markersLayerRef = useRef<import("leaflet").LayerGroup | null>(null);
-  const leafletRef = useRef<typeof import("leaflet") | null>(null);
-  const [mapTheme, setMapTheme] = useState<"dark" | "light">("dark");
+  const mapRef = useRef<import("maplibre-gl").Map | null>(null);
+  const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
+  const markersRef = useRef<import("maplibre-gl").Marker[]>([]);
+  const onSelectRef = useRef(onSelectBusiness);
+  onSelectRef.current = onSelectBusiness;
+
+  const [mapTheme, setMapTheme] = useState<VectorMapTheme>("liberty");
   const [ready, setReady] = useState(false);
 
   const mappable = useMemo(
@@ -58,96 +100,170 @@ export function ProfessionalsMap({
     [businesses],
   );
 
-  // Initialize Leaflet once on client
+  // Sync LGPD approximate neighborhood circles (650m radius for home-service pros)
+  const syncApproxCircles = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+
+    const features = mappable
+      .filter((b) => b.hide_exact_address)
+      .map((b) => {
+        const catMeta = findCategoryMetaBySlug(inferCategorySlugForBusiness(b));
+        return {
+          type: "Feature" as const,
+          properties: {
+            color: catMeta?.pinColor ?? b.brand_primary ?? "#22C55E",
+          },
+          geometry: {
+            type: "Polygon" as const,
+            coordinates: [buildCirclePolygon(b.longitude!, b.latitude!, 650)],
+          },
+        };
+      });
+
+    const data = {
+      type: "FeatureCollection" as const,
+      features,
+    };
+
+    const existingSource = map.getSource("fs-approx-areas") as
+      | import("maplibre-gl").GeoJSONSource
+      | undefined;
+
+    if (existingSource) {
+      existingSource.setData(data);
+      return;
+    }
+
+    map.addSource("fs-approx-areas", { type: "geojson", data });
+    map.addLayer({
+      id: "fs-approx-areas-fill",
+      type: "fill",
+      source: "fs-approx-areas",
+      paint: {
+        "fill-color": ["get", "color"],
+        "fill-opacity": 0.16,
+      },
+    });
+    map.addLayer({
+      id: "fs-approx-areas-line",
+      type: "line",
+      source: "fs-approx-areas",
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": 1.8,
+        "line-opacity": 0.75,
+      },
+    });
+  }, [mappable]);
+
+  // Initialize MapLibre GL once on client
   useEffect(() => {
     let cancelled = false;
 
     async function init() {
-      const L = await import("leaflet");
+      const ml = await import("maplibre-gl");
       if (cancelled || !containerRef.current || mapRef.current) return;
-      leafletRef.current = L;
+      mlRef.current = ml;
 
-      const map = L.map(containerRef.current, {
-        center: DEFAULT_CENTER,
-        zoom: 12,
-        zoomControl: true,
-        attributionControl: true,
+      const map = new ml.Map({
+        container: containerRef.current,
+        style: MAP_STYLES.liberty.url,
+        center: DEFAULT_CENTER_LNG_LAT,
+        zoom: 12.2,
+        pitch: MAP_STYLES.liberty.pitch,
+        attributionControl: false,
       });
 
-      const tile = L.tileLayer(
-        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          attribution: "&copy; OpenStreetMap contributors",
-          maxZoom: 19,
-        },
-      ).addTo(map);
+      map.addControl(
+        new ml.NavigationControl({ showCompass: true, visualizePitch: true }),
+        "top-left",
+      );
+      map.addControl(
+        new ml.AttributionControl({ compact: true }),
+        "bottom-right",
+      );
 
-      const markersLayer = L.layerGroup().addTo(map);
+      map.on("load", () => {
+        if (!cancelled) setReady(true);
+      });
 
       mapRef.current = map;
-      tileLayerRef.current = tile;
-      markersLayerRef.current = markersLayer;
-      setReady(true);
     }
 
     void init();
 
     return () => {
       cancelled = true;
+      for (const m of markersRef.current) {
+        m.remove();
+      }
+      markersRef.current = [];
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
-        tileLayerRef.current = null;
-        markersLayerRef.current = null;
       }
     };
   }, []);
 
-  // Switch map theme between dark and light using CSS filter on the tile pane only
-  // (keeps OpenStreetMap 100% free / zero API key and keeps pins + popups in true color)
+  // Switch vector style smoothly when user taps 3D Ruas / Escuro / Limpo
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
 
-    const tilePane = map.getPane("tilePane");
-    if (tilePane) {
-      tilePane.style.filter =
-        mapTheme === "dark"
-          ? "invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%)"
-          : "none";
-    }
-  }, [mapTheme, ready]);
+    const target = MAP_STYLES[mapTheme];
+    map.setStyle(target.url);
+    map.easeTo({ pitch: target.pitch, duration: 450 });
 
-  // Render pins whenever businesses, selection, or user location changes
+    const onStyleLoad = () => {
+      syncApproxCircles();
+    };
+    map.once("style.load", onStyleLoad);
+    return () => {
+      map.off("style.load", onStyleLoad);
+    };
+  }, [mapTheme, ready, syncApproxCircles]);
+
+  // Render markers, popups, LGPD circles & fit bounds
   useEffect(() => {
-    const L = leafletRef.current;
+    const ml = mlRef.current;
     const map = mapRef.current;
-    const layer = markersLayerRef.current;
-    if (!ready || !L || !map || !layer) return;
+    if (!ready || !ml || !map) return;
 
-    layer.clearLayers();
-    const boundsPoints: [number, number][] = [];
+    for (const m of markersRef.current) {
+      m.remove();
+    }
+    markersRef.current = [];
+
+    if (map.isStyleLoaded()) {
+      syncApproxCircles();
+    }
+
+    const bounds = new ml.LngLatBounds();
+    let pointsCount = 0;
 
     if (userCoords) {
-      boundsPoints.push([userCoords.lat, userCoords.lng]);
-      const userIcon = L.divIcon({
-        className: "fs-user-location-pin",
-        html: `<div style="width:18px;height:18px;border-radius:999px;background:#3B82F6;border:3px solid #FFFFFF;box-shadow:0 0 0 8px rgba(59,130,246,0.28);"></div>`,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-      });
-      L.marker([userCoords.lat, userCoords.lng], {
-        icon: userIcon,
-        zIndexOffset: 2000,
-      })
-        .bindPopup("<strong>Você está aqui</strong>")
-        .addTo(layer);
+      bounds.extend([userCoords.lng, userCoords.lat]);
+      pointsCount += 1;
+
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="width:18px;height:18px;border-radius:999px;background:#3B82F6;border:3px solid #FFFFFF;box-shadow:0 0 0 8px rgba(59,130,246,0.3);"></div>`;
+      const userMarker = new ml.Marker({ element: el })
+        .setLngLat([userCoords.lng, userCoords.lat])
+        .setPopup(
+          new ml.Popup({ offset: 14 }).setHTML(
+            `<div style="font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;color:#0F172A;">📍 Você está aqui</div>`,
+          ),
+        )
+        .addTo(map);
+      markersRef.current.push(userMarker);
     }
 
     for (const biz of mappable) {
-      const lat = biz.latitude!;
       const lng = biz.longitude!;
-      boundsPoints.push([lat, lng]);
+      const lat = biz.latitude!;
+      bounds.extend([lng, lat]);
+      pointsCount += 1;
 
       const catSlug = inferCategorySlugForBusiness(biz);
       const catMeta = findCategoryMetaBySlug(catSlug);
@@ -162,36 +278,47 @@ export function ProfessionalsMap({
         : isFeatured
           ? "#F59E0B"
           : isIndicated
-            ? "#22C55E"
-            : "rgba(255,255,255,0.65)";
+            ? "#3B82F6"
+            : "rgba(255,255,255,0.88)";
 
-      const size = isSelected ? 44 : isFeatured ? 40 : 34;
+      const size = isSelected ? 46 : isFeatured ? 42 : 36;
 
-      const icon = L.divIcon({
-        className: "fs-business-map-pin",
-        html: `
-          <div style="
-            position:relative;
-            width:${size}px;
-            height:${size}px;
-            border-radius:999px;
-            background:${pinColor};
-            border:3px solid ${ringColor};
-            box-shadow:${isFeatured ? "0 0 0 5px rgba(245,158,11,0.3), 0 6px 18px rgba(0,0,0,0.55)" : "0 4px 12px rgba(0,0,0,0.45)"};
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            font-size:${isFeatured ? "18px" : "15px"};
-            cursor:pointer;
-            transition:transform 0.15s ease;
-          ">
-            <span>${emoji}</span>
-            ${isFeatured ? `<span style="position:absolute;top:-6px;right:-6px;background:#F59E0B;color:#0B1014;font-size:10px;font-weight:800;width:16px;height:16px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0B1014;">★</span>` : ""}
-          </div>
-        `,
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size / 2],
-      });
+      const el = document.createElement("div");
+      el.style.zIndex = isSelected
+        ? "40"
+        : isFeatured
+          ? "30"
+          : isIndicated
+            ? "20"
+            : "10";
+      el.innerHTML = `
+        <div style="
+          position:relative;
+          width:${size}px;
+          height:${size}px;
+          border-radius:999px;
+          background:${pinColor};
+          border:3px solid ${ringColor};
+          box-shadow:${
+            isFeatured
+              ? "0 0 0 5px rgba(245,158,11,0.32), 0 8px 20px rgba(0,0,0,0.48)"
+              : "0 5px 14px rgba(0,0,0,0.42)"
+          };
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          font-size:${isFeatured ? "19px" : "16px"};
+          cursor:pointer;
+          transition:transform 0.15s ease;
+        ">
+          <span>${emoji}</span>
+          ${
+            isFeatured
+              ? `<span style="position:absolute;top:-6px;right:-6px;background:#F59E0B;color:#0B1014;font-size:10px;font-weight:800;width:17px;height:17px;border-radius:999px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0B1014;">★</span>`
+              : ""
+          }
+        </div>
+      `;
 
       const badgeHtml = isFeatured
         ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;">★ DESTAQUE • PATROCINADO</span>`
@@ -221,7 +348,7 @@ export function ProfessionalsMap({
         : "";
 
       const popupHtml = `
-        <div style="min-width:210px;font-family:Inter,system-ui,sans-serif;">
+        <div style="min-width:205px;font-family:Inter,system-ui,sans-serif;padding:2px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             ${badgeHtml}
             <span style="font-size:11px;color:#64748B;font-weight:600;">${escapeHtml(catMeta?.label ?? biz.business_category)}</span>
@@ -236,45 +363,42 @@ export function ProfessionalsMap({
           ${areaNote}
           ${visitFeeHtml}
           ${ratingHtml}
-          <div style="margin-top:8px;display:flex;gap:6px;">
-            <a href="/p/${encodeURIComponent(biz.slug)}" style="display:inline-block;background:#16A34A;color:#FFFFFF;padding:6px 10px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;">Ver Perfil</a>
+          <div style="margin-top:9px;display:flex;gap:6px;">
+            <a href="/p/${encodeURIComponent(biz.slug)}" style="display:inline-block;background:#16A34A;color:#FFFFFF;padding:6px 11px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none;">Ver Perfil</a>
           </div>
         </div>
       `;
 
-      if (biz.hide_exact_address) {
-        L.circle([lat, lng], {
-          radius: 650,
-          color: pinColor,
-          weight: 1.5,
-          fillColor: pinColor,
-          fillOpacity: 0.14,
-        }).addTo(layer);
-      }
+      const popup = new ml.Popup({
+        offset: 22,
+        maxWidth: "260px",
+      }).setHTML(popupHtml);
 
-      const marker = L.marker([lat, lng], {
-        icon,
-        zIndexOffset: isSelected ? 1500 : isFeatured ? 1000 : isIndicated ? 500 : 100,
-      })
-        .bindPopup(popupHtml)
-        .addTo(layer);
-
-      marker.on("click", () => {
-        onSelectBusiness(biz.slug);
+      el.addEventListener("click", () => {
+        onSelectRef.current(biz.slug);
       });
 
+      const marker = new ml.Marker({ element: el })
+        .setLngLat([lng, lat])
+        .setPopup(popup)
+        .addTo(map);
+
       if (isSelected) {
-        marker.openPopup();
+        marker.togglePopup();
       }
+
+      markersRef.current.push(marker);
     }
 
-    if (boundsPoints.length === 1) {
-      map.setView(boundsPoints[0]!, 14, { animate: true });
-    } else if (boundsPoints.length > 1) {
-      const bounds = L.latLngBounds(boundsPoints);
-      map.fitBounds(bounds, { padding: [42, 42], maxZoom: 14 });
+    if (pointsCount === 1) {
+      const only = userCoords
+        ? ([userCoords.lng, userCoords.lat] as [number, number])
+        : ([mappable[0]!.longitude!, mappable[0]!.latitude!] as [number, number]);
+      map.flyTo({ center: only, zoom: 14.5, duration: 600 });
+    } else if (pointsCount > 1) {
+      map.fitBounds(bounds, { padding: 54, maxZoom: 14.8, duration: 650 });
     }
-  }, [mappable, selectedSlug, userCoords, ready, onSelectBusiness]);
+  }, [mappable, selectedSlug, userCoords, ready, syncApproxCircles]);
 
   return (
     <div
@@ -282,23 +406,25 @@ export function ProfessionalsMap({
         position: "relative",
         borderRadius: "18px",
         overflow: "hidden",
-        border: "1px solid rgba(148, 163, 184, 0.18)",
+        border: "1px solid rgba(148, 163, 184, 0.2)",
         backgroundColor: "#0D1318",
+        boxShadow: "0 16px 40px rgba(0, 0, 0, 0.35)",
       }}
     >
       <div ref={containerRef} style={{ width: "100%", height }} />
 
-      {/* Top-right floating map controls */}
+      {/* Top-right floating controls: GPS + 3 Vector Map Styles */}
       <div
         style={{
           position: "absolute",
           top: "12px",
           right: "12px",
-          zIndex: 500,
+          zIndex: 10,
           display: "flex",
-          gap: "8px",
+          gap: "6px",
           flexWrap: "wrap",
           justifyContent: "flex-end",
+          maxWidth: "calc(100% - 64px)",
         }}
       >
         <button
@@ -306,39 +432,56 @@ export function ProfessionalsMap({
           onClick={onRequestLocation}
           disabled={locating}
           style={{
-            padding: "8px 12px",
+            padding: "7px 11px",
             borderRadius: "10px",
-            border: "1px solid rgba(255,255,255,0.16)",
-            backgroundColor: "rgba(11, 16, 20, 0.9)",
+            border: "1px solid rgba(255,255,255,0.2)",
+            backgroundColor: "rgba(11, 16, 20, 0.88)",
             color: "#FFFFFF",
             fontSize: "12px",
             fontWeight: 700,
             cursor: locating ? "wait" : "pointer",
             backdropFilter: "blur(8px)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
           }}
         >
           {locating ? "Localizando..." : "📍 Perto de mim"}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setMapTheme((t) => (t === "dark" ? "light" : "dark"))}
+        <div
           style={{
-            padding: "8px 12px",
+            display: "inline-flex",
+            padding: "3px",
             borderRadius: "10px",
+            backgroundColor: "rgba(11, 16, 20, 0.88)",
             border: "1px solid rgba(255,255,255,0.16)",
-            backgroundColor: "rgba(11, 16, 20, 0.9)",
-            color: "#CBD5E1",
-            fontSize: "12px",
-            fontWeight: 600,
-            cursor: "pointer",
             backdropFilter: "blur(8px)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+            gap: "2px",
           }}
         >
-          {mapTheme === "dark" ? "☀️ Mapa claro" : "🌙 Mapa escuro"}
-        </button>
+          {(["liberty", "dark", "positron"] as const).map((styleKey) => {
+            const active = mapTheme === styleKey;
+            return (
+              <button
+                key={styleKey}
+                type="button"
+                onClick={() => setMapTheme(styleKey)}
+                style={{
+                  padding: "5px 8px",
+                  borderRadius: "7px",
+                  border: "none",
+                  backgroundColor: active ? "#22C55E" : "transparent",
+                  color: active ? "#06120A" : "#CBD5E1",
+                  fontSize: "11px",
+                  fontWeight: active ? 800 : 600,
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {MAP_STYLES[styleKey].label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Bottom-left pin counter pill */}
@@ -347,7 +490,7 @@ export function ProfessionalsMap({
           position: "absolute",
           bottom: "12px",
           left: "12px",
-          zIndex: 500,
+          zIndex: 10,
           padding: "6px 11px",
           borderRadius: "999px",
           backgroundColor: "rgba(11, 16, 20, 0.88)",

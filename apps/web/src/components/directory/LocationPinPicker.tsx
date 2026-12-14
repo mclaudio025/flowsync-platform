@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 
 interface LocationPinPickerProps {
   latitude: number | null;
@@ -10,7 +10,7 @@ interface LocationPinPickerProps {
   onChange: (coords: { latitude: number; longitude: number }) => void;
 }
 
-const DEFAULT_COORDS: [number, number] = [-3.7319, -38.5267]; // Fortaleza, CE
+const DEFAULT_LNG_LAT: [number, number] = [-38.5267, -3.7319]; // Fortaleza, CE
 
 export function LocationPinPicker({
   latitude,
@@ -19,9 +19,9 @@ export function LocationPinPicker({
   onChange,
 }: LocationPinPickerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<import("leaflet").Map | null>(null);
-  const markerRef = useRef<import("leaflet").Marker | null>(null);
-  const leafletRef = useRef<typeof import("leaflet") | null>(null);
+  const mapRef = useRef<import("maplibre-gl").Map | null>(null);
+  const markerRef = useRef<import("maplibre-gl").Marker | null>(null);
+  const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -33,50 +33,60 @@ export function LocationPinPicker({
     let cancelled = false;
 
     async function init() {
-      const L = await import("leaflet");
+      const ml = await import("maplibre-gl");
       if (cancelled || !containerRef.current || mapRef.current) return;
-      leafletRef.current = L;
+      mlRef.current = ml;
 
-      const startLat = latitude ?? DEFAULT_COORDS[0];
-      const startLng = longitude ?? DEFAULT_COORDS[1];
+      const startCenter: [number, number] =
+        latitude !== null && longitude !== null
+          ? [longitude, latitude]
+          : DEFAULT_LNG_LAT;
 
-      const map = L.map(containerRef.current, {
-        center: [startLat, startLng],
+      const map = new ml.Map({
+        container: containerRef.current,
+        style: "https://tiles.openfreemap.org/styles/liberty",
+        center: startCenter,
         zoom: latitude !== null ? 15 : 12,
+        pitch: 24,
+        attributionControl: false,
       });
 
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors",
-        maxZoom: 19,
-      }).addTo(map);
+      map.addControl(new ml.NavigationControl({ showCompass: false }), "top-left");
+      map.addControl(new ml.AttributionControl({ compact: true }), "bottom-right");
 
-      map.on("click", (ev: import("leaflet").LeafletMouseEvent) => {
-        const nextLat = Number(ev.latlng.lat.toFixed(6));
-        const nextLng = Number(ev.latlng.lng.toFixed(6));
+      map.on("click", (ev) => {
+        const nextLat = Number(ev.lngLat.lat.toFixed(6));
+        const nextLng = Number(ev.lngLat.lng.toFixed(6));
         onChangeRef.current({ latitude: nextLat, longitude: nextLng });
         setStatusMsg(`Pin marcado em ${nextLat}, ${nextLng}`);
       });
 
+      map.on("load", () => {
+        if (!cancelled) setReady(true);
+      });
+
       mapRef.current = map;
-      setReady(true);
     }
 
     void init();
 
     return () => {
       cancelled = true;
+      if (markerRef.current) {
+        markerRef.current.remove();
+        markerRef.current = null;
+      }
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
-        markerRef.current = null;
       }
     };
   }, []);
 
   useEffect(() => {
-    const L = leafletRef.current;
+    const ml = mlRef.current;
     const map = mapRef.current;
-    if (!ready || !L || !map) return;
+    if (!ready || !ml || !map) return;
 
     if (latitude === null || longitude === null) {
       if (markerRef.current) {
@@ -86,33 +96,28 @@ export function LocationPinPicker({
       return;
     }
 
-    const icon = L.divIcon({
-      className: "fs-admin-pin",
-      html: `<div style="width:32px;height:32px;border-radius:999px;background:#16A34A;border:3px solid #FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;font-size:15px;">📍</div>`,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16],
-    });
-
     if (!markerRef.current) {
-      markerRef.current = L.marker([latitude, longitude], {
-        icon,
-        draggable: true,
-      }).addTo(map);
-      markerRef.current.on("dragend", () => {
-        const pos = markerRef.current?.getLatLng();
-        if (pos) {
-          onChangeRef.current({
-            latitude: Number(pos.lat.toFixed(6)),
-            longitude: Number(pos.lng.toFixed(6)),
-          });
-        }
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="width:34px;height:34px;border-radius:999px;background:#16A34A;border:3px solid #FFFFFF;box-shadow:0 5px 14px rgba(0,0,0,0.42);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:grab;">📍</div>`;
+      const marker = new ml.Marker({ element: el, draggable: true })
+        .setLngLat([longitude, latitude])
+        .addTo(map);
+      marker.on("dragend", () => {
+        const pos = marker.getLngLat();
+        onChangeRef.current({
+          latitude: Number(pos.lat.toFixed(6)),
+          longitude: Number(pos.lng.toFixed(6)),
+        });
       });
+      markerRef.current = marker;
     } else {
-      markerRef.current.setLatLng([latitude, longitude]);
+      markerRef.current.setLngLat([longitude, latitude]);
     }
 
-    map.setView([latitude, longitude], Math.max(map.getZoom(), 15), {
-      animate: true,
+    map.flyTo({
+      center: [longitude, latitude],
+      zoom: Math.max(map.getZoom(), 15),
+      duration: 500,
     });
   }, [latitude, longitude, ready]);
 
@@ -154,13 +159,13 @@ export function LocationPinPicker({
       const res = await fetch(url, {
         headers: { Accept: "application/json" },
       });
-      const list = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+      const list = (await res.json()) as Array<{ lat?: string; lon?: string }>;
       const first = list[0];
       if (first?.lat && first?.lon) {
         const nextLat = Number(Number(first.lat).toFixed(6));
         const nextLng = Number(Number(first.lon).toFixed(6));
         onChange({ latitude: nextLat, longitude: nextLng });
-        setStatusMsg("Endereço localizado! Você pode arrastar o pin para ajustar a rua exata.");
+        setStatusMsg("Endereço localizado! Você pode arrastar o pin para ajustar.");
       } else {
         setStatusMsg("Endereço não encontrado automaticamente. Clique direto no mapa para marcar.");
       }
@@ -226,7 +231,7 @@ export function LocationPinPicker({
         ref={containerRef}
         style={{
           width: "100%",
-          height: "230px",
+          height: "240px",
           borderRadius: "10px",
           overflow: "hidden",
           border: "1px solid #CBD5E1",
