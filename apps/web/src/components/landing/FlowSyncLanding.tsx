@@ -34,6 +34,51 @@ interface VerticalScenario {
 
 const VERTICALS: readonly VerticalScenario[] = [
   {
+    id: "eletronica",
+    label: "Eletrônica & Técnicos",
+    demoHref: "/profissionais?categoria=eletronica",
+    businessName: "Eletrônica Central",
+    domain: "flowsyncapps.com.br/p/eletronica-central",
+    accent: "#0EA5E9",
+    customerAction:
+      "Morador abre o mapa do bairro, vê fotos reais da bancada, avaliações de vizinhos e envia pré-orçamento (TV Samsung 50'' + bairro) direto no WhatsApp.",
+    serviceName: "Diagnóstico & Reparo de TV / Celular",
+    specialist: "Atende Aldeota e região • Retirada opcional",
+    slot: "Orçamento no WhatsApp",
+    price: "Orçamento grátis",
+    highlightTag: "Lead qualificado no WhatsApp + Fotos da oficina",
+  },
+  {
+    id: "pedreiro",
+    label: "Pedreiro & Reformas",
+    demoHref: "/profissionais?categoria=pedreiro",
+    businessName: "José Pedreiro & Reformas",
+    domain: "flowsyncapps.com.br/p/jose-reformas",
+    accent: "#EA580C",
+    customerAction:
+      "Cliente vê fotos reais de pisos e reformas no mapa do bairro (sem expor a rua residencial do pedreiro) e chama direto no WhatsApp sem pagar moeda por lead.",
+    serviceName: "Reformas, Pisos e Porcelanato",
+    specialist: "Raio aproximado no bairro • Sem comissão",
+    slot: "Disponível esta semana",
+    price: "Visita técnica sob consulta",
+    highlightTag: "Zero moeda por orçamento + Privacidade LGPD",
+  },
+  {
+    id: "diarista",
+    label: "Diarista & Domicílio",
+    demoHref: "/profissionais?categoria=diarista",
+    businessName: "Maria Lima • Limpeza & Organização",
+    domain: "flowsyncapps.com.br/p/maria-diarista",
+    accent: "#14B8A6",
+    customerAction:
+      "Vizinha do condomínio encontra Maria no mapa (apenas raio do bairro, nunca a rua dela), vê indicações verificadas de outras moradoras e chama no WhatsApp.",
+    serviceName: "Faxina Residencial / Organização",
+    specialist: "Atende 4 bairros • Indicada por vizinhas",
+    slot: "Disponível esta semana",
+    price: "A partir de R$ 150",
+    highlightTag: "Rua protegida (LGPD) + Indicações verificadas",
+  },
+  {
     id: "barbearia",
     label: "Barbearia",
     demoHref: "/demo",
@@ -41,12 +86,12 @@ const VERTICALS: readonly VerticalScenario[] = [
     domain: "flowsyncapps.com.br/p/barberflow",
     accent: "#D99B38",
     customerAction:
-      "Cliente abre o app instalado da barbearia (ou pede ao Meta Muse), escolhe Corte + Barba e garante o horário das 18h com sinal via Pix.",
+      "Cliente instala o app próprio da barbearia (100% blindado sem mostrar concorrentes), escolhe Corte + Barba e garante o horário em 1 minuto.",
     serviceName: "Corte + Barba Premium",
     specialist: "Rafael Costa • Cadeira 01",
     slot: "Hoje • 18:00",
     price: "R$ 85,00",
-    highlightTag: "Lembrete WhatsApp + Comissão calculada",
+    highlightTag: "App Próprio Blindado + Agenda Online",
   },
   {
     id: "petshop",
@@ -56,101 +101,84 @@ const VERTICALS: readonly VerticalScenario[] = [
     domain: "flowsyncapps.com.br/p/petcare",
     accent: "#15A6A0",
     customerAction:
-      "Tutora agenda Banho + Tosa Higiênica para o Thor (Shih-tzu, Porte P, alergia a perfume) e recebe confirmação automática no WhatsApp.",
+      "Tutora agenda Banho + Tosa Higiênica para o Thor (Shih-tzu, Porte P, alergia a perfume) direto pelo app do pet shop sem fila no WhatsApp.",
     serviceName: "Banho + Tosa Higiênica (Porte P)",
     specialist: "Pet: Thor • Alergia a perfume",
     slot: "Sábado • 10:00",
     price: "R$ 95,00",
-    highlightTag: "Ficha do Pet + Lembrete WhatsApp",
+    highlightTag: "Ficha do Pet + App Próprio Blindado",
   },
   {
     id: "cabeleireiro",
-    label: "Salão de Beleza",
+    label: "Salão & Manicure",
     demoHref: "/demo/cabeleireiro",
     businessName: "Salão Adelaide Studio",
     domain: "flowsyncapps.com.br/p/adelaide",
-    accent: "#C99746",
+    accent: "#D95D89",
     customerAction:
-      "Cliente agenda Corte + Escova em 1 minuto sem esperar resposta no WhatsApp, com opção de remarcar sozinha pelo app.",
+      "Cliente agenda Corte + Escova em 1 minuto pelo celular, vê fotos dos trabalhos e pode remarcar sozinha sem ocupar o WhatsApp do salão.",
     serviceName: "Corte Feminino + Escova",
     specialist: "Adelaide Nogueira",
     slot: "Amanhã • 15:00",
     price: "R$ 110,00",
     highlightTag: "App Próprio + Zero Concorrentes",
   },
-  {
-    id: "manicure",
-    label: "Manicure & Estética",
-    demoHref: "/demo/manicure",
-    businessName: "Atelier Bela Unha",
-    domain: "flowsyncapps.com.br/p/belaunha",
-    accent: "#D95D89",
-    customerAction:
-      "Cliente reserva Esmaltação em Gel sexta às 14h, recebe aviso automático no WhatsApp e não esquece mais o horário.",
-    serviceName: "Manicure + Esmaltação em Gel",
-    specialist: "Camila Duarte",
-    slot: "Sexta • 14:00",
-    price: "R$ 75,00",
-    highlightTag: "Sinal Pix Anti-Falta + WhatsApp",
-  },
 ];
 
 const PLANS = [
   {
-    name: "Pro Mensal",
-    price: "R$ 59,90",
+    name: "Vitrine Grátis no Mapa",
+    price: "R$ 0",
     period: "/mês",
-    subline: "7 dias grátis • Sem taxa de implantação • Cancele quando quiser",
-    badge: "Ideal para começar",
+    subline: "Sem cartão de crédito • Pronto em 1 minuto pelo celular",
+    badge: "Comece grátis hoje",
     highlight: false,
     description:
-      "Tudo o que sua barbearia, pet shop ou salão precisa para acabar com furos na agenda e ter app próprio no celular do cliente.",
+      "Para qualquer profissional ou loja local entrar no mapa do bairro, subir fotos reais e começar a receber contatos no WhatsApp sem custo.",
     features: [
-      "App próprio instalável (Android e iPhone) sem mostrar concorrentes",
-      "Até 5 profissionais na agenda visual + Resumo de caixa e comissões",
-      "Confirmação e lembrete automático no WhatsApp (fim do no-show)",
-      "Sinal via Pix com botão Copiar Código + Remarcação pelo cliente",
-      "Ficha do Pet (nome, porte e alergias) + Pronto para Meta Muse e Google",
-      "Ativação assistida no WhatsApp no Dia 0 (se precisar de ajuda)",
+      "Perfil público no Mapa do Bairro com foto de rosto/fachada e até 3 fotos",
+      "Botão de pré-orçamento qualificado direto no seu WhatsApp (zero comissão)",
+      "Selo orgânico 'Indicado por Vizinhos' com trava antifraude",
+      "Modo domicílio LGPD: oculta sua rua exata e mostra só raio aproximado",
+      "Pronto para Google e Meta Muse encontrarem seu perfil",
     ],
-    cta: "Testar 7 Dias Grátis",
+    cta: "Entrar Grátis no Mapa",
   },
   {
-    name: "Pro Anual (Pix)",
-    price: "R$ 499",
-    period: "/ano",
-    subline: "Equivalente a R$ 41,58/mês • Economize R$ 219,80 no ano",
-    badge: "Mais econômico",
+    name: "Destaque no Bairro",
+    price: "R$ 29,90",
+    period: "/mês",
+    subline: "Autônomo individual: R$ 19,90/mês • Pix mensal sem cartão preso",
+    badge: "Vagas limitadas (3 a 5 por bairro)",
     highlight: true,
     description:
-      "O mesmo poder do Plano Pro com 30% de economia no Pix e prioridade na ativação do seu domínio próprio e Google Mapas.",
+      "Fique sempre visível no topo do mapa e das buscas do seu bairro com pin dourado e etiqueta transparente Destaque • Patrocinado.",
     features: [
-      "Todos os recursos do Plano Pro incluídos por 12 meses",
-      "Equivalente a menos de 1 corte ou banho por mês (R$ 41,58/mês)",
-      "Domínio próprio (suabarbearia.com.br) com HTTPS configurado",
-      "Acompanhamento de ativação no Instagram, Google Mapas e Meta Muse",
-      "Acesso prioritário à emissão oficial de NFS-e (Fase 2)",
-      "Suporte humano prioritário no WhatsApp",
+      "Prioridade máxima no topo da lista e pin destacado no mapa do bairro",
+      "Escassez protegida: máximo de 3 a 5 destaques por categoria no bairro",
+      "Painel de desempenho (indicações, nota média e cliques no WhatsApp)",
+      "Pagamento via Pix mensal — pause facilmente quando sua agenda lotar",
+      "Direito de arrependimento em 7 dias (art. 49 CDC) e zero fidelidade",
     ],
-    cta: "Começar 7 Dias Grátis",
+    cta: "Quero Destaque no Bairro",
   },
   {
-    name: "Equipe",
-    price: "R$ 119,90",
+    name: "Pro App Blindado + Agenda",
+    price: "R$ 59,90",
     period: "/mês",
-    subline: "7 dias grátis • Profissionais ilimitados • Sem fidelidade",
-    badge: "Redes e equipes maiores",
+    subline: "Para barbearias, pet shops e salões • Sem taxa de adesão",
+    badge: "App Próprio sem concorrentes",
     highlight: false,
     description:
-      "Para barbearias, pet shops e salões com mais de 5 cadeiras/profissionais que precisam de permissões por perfil e automações.",
+      "Tudo do Destaque no Mapa + seu próprio aplicativo instalável 100% blindado (sem link para concorrentes) com agenda online multi-profissional.",
     features: [
-      "Profissionais e serviços ilimitados na agenda",
-      "Controle de permissões por profissional (dono, gerente, equipe)",
-      "Automações de retorno de clientes no WhatsApp (n8n)",
-      "Relatório de caixa e comissões completo + trilha de auditoria",
-      "Agent Gateway (API REST + MCP) para integrações avançadas",
+      "Página e App PWA próprio 100% blindado (zero fuga de clientes pro mapa)",
+      "Agenda visual multi-profissional + Resumo de caixa e comissões",
+      "Cancelamento e remarcação pelo cliente + Sinal via Pix + Ficha do Pet",
+      "Integração pronta para lembretes automáticos no WhatsApp",
+      "Ativação assistida no WhatsApp (NFS-e opcional futura na Fase 2)",
     ],
-    cta: "Testar 7 Dias Grátis",
+    cta: "Criar Meu App Próprio",
   },
 ];
 
@@ -261,19 +289,19 @@ export function FlowSyncLanding({
                 className="fs-display"
                 style={{
                   margin: 0,
-                  fontSize: "clamp(34px, 4.8vw, 54px)",
+                  fontSize: "clamp(30px, 4.6vw, 52px)",
                   fontWeight: 800,
-                  lineHeight: 1.07,
+                  lineHeight: 1.08,
                   color: "#FFFFFF",
                 }}
               >
-                Seu app próprio sem concorrentes. Agenda cheia e zero furo.
+                Profissionais indicados no mapa do seu bairro. E um app próprio para quem tem agenda.
               </h1>
 
               <p
                 style={{
                   margin: 0,
-                  fontSize: "17px",
+                  fontSize: "16px",
                   lineHeight: 1.65,
                   color: "#BAC4D6",
                   maxWidth: "56ch",
@@ -281,16 +309,15 @@ export function FlowSyncLanding({
               >
                 Feito para{" "}
                 <strong style={{ color: "#FFFFFF" }}>
-                  barbearias, pet shops e salões
+                  eletrônicas, pedreiros, diaristas, marceneiros, eletricistas, cabeleireiros, barbearias e pet shops
                 </strong>
-                . Seu cliente instala seu aplicativo no celular (Android e iPhone),
-                agenda em 1 minuto, recebe{" "}
+                . Seja encontrado no mapa com fotos reais, receba{" "}
                 <strong style={{ color: "#FFFFFF" }}>
-                  lembrete automático no WhatsApp
-                </strong>
-                , paga <strong style={{ color: "#FFFFFF" }}>sinal via Pix</strong>{" "}
-                para acabar com faltas — e seu negócio ainda nasce pronto para ser
-                encontrado no <strong style={{ color: "#FFFFFF" }}>Google e Meta Muse</strong>.
+                  orçamentos qualificados direto no WhatsApp
+                </strong>{" "}
+                sem pagar comissão por lead — ou tenha seu{" "}
+                <strong style={{ color: "#FFFFFF" }}>app próprio blindado</strong>{" "}
+                para agendamentos no celular, Google e Meta Muse.
               </p>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", paddingTop: "4px" }}>
@@ -1009,6 +1036,12 @@ export function FlowSyncLanding({
             </Link>
             <Link href="/admin" style={{ color: "#94A3B8", textDecoration: "none" }}>
               Painel Admin
+            </Link>
+            <Link href="/termos" style={{ color: "#94A3B8", textDecoration: "none" }}>
+              Termos de Uso
+            </Link>
+            <Link href="/privacidade" style={{ color: "#94A3B8", textDecoration: "none" }}>
+              Privacidade (LGPD)
             </Link>
           </div>
         </div>

@@ -121,6 +121,8 @@ export default async function PublicBusinessProfilePage({
         indicationsCount={tenant.indicationsCount}
         ratingAvg={tenant.ratingAvg}
         highlightQuote={tenant.highlightQuote}
+        logoUrl={tenant.brand.logoUrl}
+        galleryPhotos={tenant.galleryPhotos}
         openingHours={tenant.openingHours}
         brandPrimary={tenant.brand.brandPrimary}
         themePreset={tenant.themePreset}

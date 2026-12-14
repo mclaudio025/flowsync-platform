@@ -59,6 +59,8 @@ export function DirectoryExplorer({
   const [selectedArea, setSelectedArea] = useState(initialCity);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"split" | "map" | "list">("split");
+  const [onlyIndicated, setOnlyIndicated] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(
     null,
   );
@@ -110,6 +112,8 @@ export function DirectoryExplorer({
     const areaNorm = slugifyPath(selectedArea);
 
     const list = businesses.filter((b) => {
+      if (onlyIndicated && (b.indications_count ?? 0) === 0) return false;
+
       if (selectedCategory) {
         const inferred = inferCategorySlugForBusiness(b);
         const catMeta = findCategoryMetaBySlug(selectedCategory);
@@ -170,7 +174,7 @@ export function DirectoryExplorer({
       if (iDiff !== 0) return iDiff;
       return (b.rating_avg ?? 0) - (a.rating_avg ?? 0);
     });
-  }, [businesses, searchQuery, selectedArea, selectedCategory, userCoords]);
+  }, [businesses, searchQuery, selectedArea, selectedCategory, userCoords, onlyIndicated]);
 
   function handleRequestLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -819,9 +823,10 @@ export function DirectoryExplorer({
 
                         <div
                           style={{
-                            width: "52px",
-                            height: "52px",
+                            width: "56px",
+                            height: "56px",
                             borderRadius: "14px",
+                            overflow: "hidden",
                             backgroundColor: `${catMeta?.pinColor ?? biz.brand_primary}24`,
                             border: `1px solid ${catMeta?.pinColor ?? biz.brand_primary}55`,
                             display: "flex",
@@ -831,9 +836,54 @@ export function DirectoryExplorer({
                             flexShrink: 0,
                           }}
                         >
-                          {catMeta?.emoji ?? "📍"}
+                          {biz.logo_url ? (
+                            <img
+                              src={biz.logo_url}
+                              alt={biz.display_name}
+                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            />
+                          ) : (
+                            catMeta?.emoji ?? "📍"
+                          )}
                         </div>
                       </div>
+
+                      {/* Real work/storefront photos (up to 3) */}
+                      {(biz.gallery_photos?.length ?? 0) > 0 && (
+                        <div
+                          style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                            gap: "6px",
+                          }}
+                        >
+                          {biz.gallery_photos!.slice(0, 3).map((src, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLightboxPhoto(src);
+                              }}
+                              style={{
+                                padding: 0,
+                                border: "1px solid rgba(148, 163, 184, 0.18)",
+                                borderRadius: "8px",
+                                overflow: "hidden",
+                                aspectRatio: "4 / 3",
+                                backgroundColor: "#0B1014",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <img
+                                src={src}
+                                alt={`Trabalho de ${biz.display_name} ${idx + 1}`}
+                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       {/* Highlight quote (Indica+ signature touch) or description */}
                       {biz.highlight_quote ? (
@@ -1448,19 +1498,162 @@ export function DirectoryExplorer({
         </div>
       )}
 
-      {/* Platform transparency & legal disclaimer */}
-      <p
+      {/* Photo Lightbox */}
+      {lightboxPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxPhoto(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1100,
+            backgroundColor: "rgba(0, 0, 0, 0.88)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+          }}
+        >
+          <img
+            src={lightboxPhoto}
+            alt="Foto ampliada do profissional"
+            style={{
+              maxWidth: "100%",
+              maxHeight: "88vh",
+              borderRadius: "14px",
+              objectFit: "contain",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Platform transparency & legal disclaimer + /termos & /privacidade */}
+      <div
         style={{
           margin: "4px 0 0",
           fontSize: "12px",
           color: "#64748B",
-          lineHeight: 1.5,
+          lineHeight: 1.55,
           textAlign: "center",
+          display: "grid",
+          gap: "8px",
         }}
       >
-        Transparência: perfis com etiqueta <strong>Patrocinado</strong> são espaços de destaque contratados. O selo{" "}
-        <strong>Indicado por vizinhos</strong> vem exclusivamente de avaliações verificadas por telefone. O FlowSyncApps atua como guia de descoberta local — negociação e pagamento ocorrem diretamente com o profissional.
-      </p>
+        <p style={{ margin: 0 }}>
+          Transparência: perfis com etiqueta <strong>Patrocinado</strong> são espaços de destaque contratados. O selo{" "}
+          <strong>Indicado por vizinhos</strong> vem exclusivamente de avaliações verificadas por telefone. O FlowSyncApps atua como guia de descoberta local — negociação e pagamento ocorrem diretamente com o profissional.
+        </p>
+        <div style={{ display: "flex", justifyContent: "center", gap: "16px", flexWrap: "wrap" }}>
+          <Link href="/termos" style={{ color: "#94A3B8", textDecoration: "underline" }}>
+            Termos de Uso
+          </Link>
+          <Link href="/privacidade" style={{ color: "#94A3B8", textDecoration: "underline" }}>
+            Política de Privacidade (LGPD)
+          </Link>
+        </div>
+      </div>
+
+      {/* Consumer-First Native PWA Bottom Bar (Mapa • Indicados • Sou Profissional) */}
+      <nav
+        aria-label="Menu inferior do aplicativo"
+        style={{
+          position: "fixed",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: 650,
+          backgroundColor: "rgba(11, 16, 20, 0.96)",
+          backdropFilter: "blur(12px)",
+          borderTop: "1px solid rgba(148, 163, 184, 0.16)",
+          padding: "8px 12px max(8px, env(safe-area-inset-bottom))",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "560px",
+            margin: "0 auto",
+            display: "grid",
+            gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+            gap: "6px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setOnlyIndicated(false);
+              setViewMode("split");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              border: "none",
+              cursor: "pointer",
+              color: !onlyIndicated ? "#22C55E" : "#CBD5E1",
+              backgroundColor: !onlyIndicated
+                ? "rgba(34, 197, 94, 0.14)"
+                : "transparent",
+              fontSize: "11px",
+              fontWeight: !onlyIndicated ? 700 : 600,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>🗺️</span>
+            <span>Mapa</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOnlyIndicated(true);
+              setViewMode("list");
+              window.scrollTo({ top: 180, behavior: "smooth" });
+            }}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              border: "none",
+              cursor: "pointer",
+              color: onlyIndicated ? "#22C55E" : "#CBD5E1",
+              backgroundColor: onlyIndicated
+                ? "rgba(34, 197, 94, 0.14)"
+                : "transparent",
+              fontSize: "11px",
+              fontWeight: onlyIndicated ? 700 : 600,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>👍</span>
+            <span>Indicados</span>
+          </button>
+
+          <Link
+            href="/admin"
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: "3px",
+              padding: "6px 4px",
+              borderRadius: "10px",
+              color: "#CBD5E1",
+              textDecoration: "none",
+              fontSize: "11px",
+              fontWeight: 600,
+            }}
+          >
+            <span style={{ fontSize: "17px", lineHeight: 1 }}>🏢</span>
+            <span>Sou Profissional</span>
+          </Link>
+        </div>
+      </nav>
     </div>
   );
 }

@@ -30,6 +30,7 @@ export interface ResolvedTenantStorefront {
   ratingAvg?: number;
   reviewsCount?: number;
   highlightQuote?: string | null;
+  galleryPhotos?: string[];
   brand: WhiteLabelBrand;
   services: PublicService[];
   catalogServices: ServiceItem[];

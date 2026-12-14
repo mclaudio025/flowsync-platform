@@ -53,6 +53,17 @@ export type ServiceMode = z.infer<typeof ServiceModeSchema>;
 export const FeaturedTierSchema = z.enum(["free", "indicated", "featured"]);
 export type FeaturedTier = z.infer<typeof FeaturedTierSchema>;
 
+export const SafeImageSourceSchema = z
+  .string()
+  .trim()
+  .max(240_000, "Imagem excede o tamanho máximo otimizado (aprox. 180 KB).")
+  .refine(
+    (val) =>
+      /^https?:\/\//i.test(val) ||
+      /^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/i.test(val),
+    "Envie uma imagem válida (WebP, JPEG, PNG) ou URL https.",
+  );
+
 // Organizations & Onboarding
 export const CreateOrganizationRequestSchema = z.object({
   name: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(120),
@@ -109,7 +120,9 @@ export const BusinessProfileSchema = z.object({
   highlight_quote: z.string().nullable().optional(),
   whatsapp_clicks_count: z.number().int().nonnegative().default(0),
   website_url: z.string().url().nullable().optional(),
-  logo_url: z.string().url().nullable().optional(),
+  logo_url: z.string().nullable().optional(),
+  gallery_photos: z.array(z.string()).default([]),
+  photo_rights_confirmed_at: z.string().nullable().optional(),
   public_status: z.boolean(),
 });
 export type BusinessProfile = z.infer<typeof BusinessProfileSchema>;
@@ -134,7 +147,9 @@ export const UpdateBusinessProfileRequestSchema = z.object({
   isolate_storefront: z.boolean().optional(),
   service_mode: ServiceModeSchema.optional(),
   website_url: z.string().trim().url().nullable().optional(),
-  logo_url: z.string().trim().url().nullable().optional(),
+  logo_url: SafeImageSourceSchema.nullable().optional(),
+  gallery_photos: z.array(SafeImageSourceSchema).max(3).optional(),
+  photo_rights_confirmed: z.boolean().optional(),
   public_status: z.boolean().optional(),
 });
 export type UpdateBusinessProfileRequest = z.infer<
@@ -314,6 +329,7 @@ export const PublicStorefrontPayloadSchema = z.object({
   whatsapp_clicks_count: z.number().int().nonnegative().optional().default(0),
   website_url: z.string().nullable().optional(),
   logo_url: z.string().nullable().optional(),
+  gallery_photos: z.array(z.string()).optional().default([]),
   timezone: z.string(),
   brand_primary: HexColorSchema,
   brand_secondary: HexColorSchema,

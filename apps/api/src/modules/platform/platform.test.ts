@@ -320,6 +320,11 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
         hide_exact_address: true,
         visit_fee_label: "Orçamento grátis",
         available_this_week: true,
+        logo_url: "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=",
+        gallery_photos: [
+          "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=",
+        ],
+        photo_rights_confirmed: true,
         service_mode: "both",
       },
     });

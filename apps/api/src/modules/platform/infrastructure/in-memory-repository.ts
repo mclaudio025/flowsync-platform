@@ -140,6 +140,8 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: 87,
       website_url: null,
       logo_url: null,
+      gallery_photos: [],
+      photo_rights_confirmed_at: null,
       public_status: true,
     });
 
@@ -227,6 +229,8 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: 54,
       website_url: null,
       logo_url: null,
+      gallery_photos: [],
+      photo_rights_confirmed_at: null,
       public_status: true,
     });
 
@@ -363,6 +367,8 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: 0,
       website_url: null,
       logo_url: null,
+      gallery_photos: [],
+      photo_rights_confirmed_at: null,
       public_status: true,
     };
     this.profiles.set(orgId, profile);
@@ -461,9 +467,14 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     if (!existing) {
       throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Perfil comercial não encontrado.");
     }
+    const { photo_rights_confirmed, ...rest } = input;
     const updated: BusinessProfile = {
       ...existing,
-      ...input,
+      ...rest,
+      photo_rights_confirmed_at:
+        photo_rights_confirmed === true
+          ? new Date().toISOString()
+          : existing.photo_rights_confirmed_at ?? null,
       organization_id: organizationId,
     };
     this.profiles.set(organizationId, updated);
@@ -987,6 +998,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: profile.whatsapp_clicks_count ?? 0,
       website_url: profile.website_url,
       logo_url: profile.logo_url,
+      gallery_photos: profile.gallery_photos ?? [],
       timezone: org.timezone,
       brand_primary: settings.brand_primary,
       brand_secondary: settings.brand_secondary,

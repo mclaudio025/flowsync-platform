@@ -51,6 +51,8 @@ interface BookingAppShellProps {
   indicationsCount?: number;
   ratingAvg?: number;
   highlightQuote?: string | null;
+  logoUrl?: string | null;
+  galleryPhotos?: string[];
   openingHours: string[];
   brandPrimary: string;
   themePreset: StorefrontThemePreset;
@@ -244,6 +246,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const [quoteNeighborhood, setQuoteNeighborhood] = useState("");
   const [quoteDetails, setQuoteDetails] = useState("");
   const [quoteNeedsVisit, setQuoteNeedsVisit] = useState<"sim" | "nao">("sim");
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   const whatsappDigits = useMemo(() => {
     const digits = (props.phone ?? "").replace(/\D/g, "");
@@ -568,9 +571,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
           <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
             <div
               style={{
-                width: "40px",
-                height: "40px",
+                width: "44px",
+                height: "44px",
                 borderRadius: "12px",
+                overflow: "hidden",
                 backgroundColor: palette.accent,
                 color: palette.accentText,
                 display: "flex",
@@ -581,7 +585,15 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 flexShrink: 0,
               }}
             >
-              <BrandIcon size={20} color={palette.accentText} />
+              {props.logoUrl ? (
+                <img
+                  src={props.logoUrl}
+                  alt={props.displayName}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                <BrandIcon size={20} color={palette.accentText} />
+              )}
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
@@ -1164,6 +1176,74 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 </div>
               ) : null}
             </section>
+
+            {/* Real Portfolio / Storefront Photos (up to 3) */}
+            {(props.galleryPhotos?.length ?? 0) > 0 ? (
+              <section>
+                <h2 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 700 }}>
+                  Fotos de Trabalhos &amp; Espaço
+                </h2>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                    gap: "10px",
+                  }}
+                >
+                  {props.galleryPhotos!.slice(0, 3).map((src, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setLightboxPhoto(src)}
+                      style={{
+                        padding: 0,
+                        border: `1px solid ${palette.border}`,
+                        borderRadius: "12px",
+                        overflow: "hidden",
+                        aspectRatio: "4 / 3",
+                        backgroundColor: palette.surfaceAlt,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <img
+                        src={src}
+                        alt={`Trabalho de ${props.displayName} ${idx + 1}`}
+                        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {lightboxPhoto ? (
+              <div
+                role="dialog"
+                aria-modal="true"
+                onClick={() => setLightboxPhoto(null)}
+                style={{
+                  position: "fixed",
+                  inset: 0,
+                  zIndex: 1100,
+                  backgroundColor: "rgba(0,0,0,0.88)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "16px",
+                }}
+              >
+                <img
+                  src={lightboxPhoto}
+                  alt="Foto ampliada"
+                  style={{
+                    maxWidth: "100%",
+                    maxHeight: "88vh",
+                    borderRadius: "14px",
+                    objectFit: "contain",
+                  }}
+                />
+              </div>
+            ) : null}
 
             {/* Specialists Strip (Image #1 inspiration) */}
             <section>

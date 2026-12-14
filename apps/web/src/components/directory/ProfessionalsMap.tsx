@@ -216,14 +216,23 @@ export function ProfessionalsMap({
         ? `<div style="font-size:11px;color:#475569;margin-top:2px;">💬 ${escapeHtml(biz.visit_fee_label)}</div>`
         : "";
 
+      const avatarHtml = biz.logo_url
+        ? `<img src="${escapeHtml(biz.logo_url)}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid #E2E8F0;" />`
+        : "";
+
       const popupHtml = `
-        <div style="min-width:205px;font-family:Inter,system-ui,sans-serif;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+        <div style="min-width:210px;font-family:Inter,system-ui,sans-serif;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             ${badgeHtml}
             <span style="font-size:11px;color:#64748B;font-weight:600;">${escapeHtml(catMeta?.label ?? biz.business_category)}</span>
           </div>
-          <div style="font-weight:700;font-size:14px;color:#0F172A;">${escapeHtml(biz.display_name)}</div>
-          ${locationText ? `<div style="font-size:12px;color:#64748B;margin-top:2px;">📍 ${escapeHtml(locationText)}</div>` : ""}
+          <div style="display:flex;align-items:center;gap:9px;">
+            ${avatarHtml}
+            <div>
+              <div style="font-weight:700;font-size:14px;color:#0F172A;">${escapeHtml(biz.display_name)}</div>
+              ${locationText ? `<div style="font-size:12px;color:#64748B;margin-top:2px;">📍 ${escapeHtml(locationText)}</div>` : ""}
+            </div>
+          </div>
           ${areaNote}
           ${visitFeeHtml}
           ${ratingHtml}

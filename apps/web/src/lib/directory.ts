@@ -277,6 +277,7 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     whatsapp_clicks_count: 87,
     website_url: null,
     logo_url: null,
+    gallery_photos: [],
     timezone: "America/Fortaleza",
     brand_primary: "#C99746",
     brand_secondary: "#15A6A0",
@@ -312,6 +313,7 @@ const FALLBACK_DIRECTORY_BUSINESSES: PublicStorefrontPayload[] = [
     whatsapp_clicks_count: 54,
     website_url: null,
     logo_url: null,
+    gallery_photos: [],
     timezone: "America/Fortaleza",
     brand_primary: "#15A6A0",
     brand_secondary: "#E07A38",
@@ -541,6 +543,7 @@ export async function resolvePublicBusinessPage(
         ratingAvg: sf.rating_avg ?? 0,
         reviewsCount: sf.reviews_count ?? 0,
         highlightQuote: sf.highlight_quote ?? null,
+        galleryPhotos: sf.gallery_photos ?? [],
         brand: {
           displayName: sf.display_name,
           shortName: sf.display_name.slice(0, 18),

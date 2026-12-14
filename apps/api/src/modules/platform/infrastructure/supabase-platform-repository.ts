@@ -359,9 +359,15 @@ export class SupabasePlatformRepository implements PlatformRepository {
     organizationId: string,
     input: UpdateBusinessProfileRequest,
   ): Promise<BusinessProfile> {
+    const { photo_rights_confirmed, ...rest } = input;
+    const payload: Record<string, unknown> = { ...rest };
+    if (photo_rights_confirmed === true) {
+      payload.photo_rights_confirmed_at = new Date().toISOString();
+    }
+
     const { data, error } = await this.clients.admin
       .from("business_profiles")
-      .update(input)
+      .update(payload)
       .eq("organization_id", organizationId)
       .select("*")
       .single();
@@ -796,6 +802,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
         whatsapp_clicks_count: profile.whatsapp_clicks_count ?? 0,
         website_url: profile.website_url ?? null,
         logo_url: profile.logo_url ?? null,
+        gallery_photos: profile.gallery_photos ?? [],
         timezone: org.timezone as string,
         brand_primary: (settings.brand_primary as string) ?? "#3157D5",
         brand_secondary: (settings.brand_secondary as string) ?? "#15A6A0",
@@ -1186,6 +1193,7 @@ export class SupabasePlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: normalized.whatsapp_clicks_count ?? 0,
       website_url: normalized.website_url ?? null,
       logo_url: normalized.logo_url ?? null,
+      gallery_photos: normalized.gallery_photos ?? [],
       timezone,
       brand_primary: settings.brand_primary as string,
       brand_secondary: settings.brand_secondary as string,
@@ -1250,6 +1258,11 @@ export class SupabasePlatformRepository implements PlatformRepository {
       whatsapp_clicks_count: Number(row.whatsapp_clicks_count ?? 0) || 0,
       website_url: (row.website_url as string | null) ?? null,
       logo_url: (row.logo_url as string | null) ?? null,
+      gallery_photos: Array.isArray(row.gallery_photos)
+        ? (row.gallery_photos as string[])
+        : [],
+      photo_rights_confirmed_at:
+        (row.photo_rights_confirmed_at as string | null) ?? null,
       public_status: Boolean(row.public_status),
     };
   }

@@ -78,6 +78,7 @@ export async function buildApp(
   const authService = options.authService ?? new AuthService();
 
   const app = Fastify({
+    bodyLimit: 2 * 1024 * 1024, // 2 MiB for compressed WebP/JPEG profile & gallery photos
     genReqId: (req) => {
       const incoming = req.headers["x-request-id"];
       if (typeof incoming === "string" && incoming.trim().length > 0) {

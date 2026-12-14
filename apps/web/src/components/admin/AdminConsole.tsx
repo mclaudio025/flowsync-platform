@@ -26,6 +26,7 @@ import { Button, EmptyState, StatusBadge } from "@flowsync/design-system";
 import { CalendarBoard } from "@/components/admin/CalendarBoard";
 import "@/components/admin/admin.css";
 import { LocationPinPicker } from "@/components/directory/LocationPinPicker";
+import { PhotoGalleryUploader } from "@/components/directory/PhotoGalleryUploader";
 import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
 import {
   IconCalendar,
@@ -217,6 +218,9 @@ export function AdminConsole({
   const [visitFeeLabel, setVisitFeeLabel] = useState("");
   const [availableThisWeek, setAvailableThisWeek] = useState(true);
   const [isolateStorefront, setIsolateStorefront] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
+  const [photoRightsConfirmed, setPhotoRightsConfirmed] = useState(false);
   const [serviceMode, setServiceMode] = useState<ServiceMode>("both");
   const [publicStatus, setPublicStatus] = useState(true);
 
@@ -260,6 +264,9 @@ export function AdminConsole({
     setVisitFeeLabel(org.profile.visit_fee_label ?? "");
     setAvailableThisWeek(org.profile.available_this_week ?? true);
     setIsolateStorefront(Boolean(org.profile.isolate_storefront));
+    setLogoUrl(org.profile.logo_url ?? null);
+    setGalleryPhotos(org.profile.gallery_photos ?? []);
+    setPhotoRightsConfirmed(Boolean(org.profile.photo_rights_confirmed_at));
     setServiceMode(org.profile.service_mode ?? "both");
     setPublicStatus(org.profile.public_status);
     setBrandPrimary(org.settings.brand_primary);
@@ -549,6 +556,14 @@ export function AdminConsole({
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !activeOrg) return;
+    const hasPhotos = Boolean(logoUrl) || galleryPhotos.length > 0;
+    if (hasPhotos && !photoRightsConfirmed) {
+      showMessage(
+        "danger",
+        "Marque a declaração de autoria e autorização de imagem antes de salvar suas fotos.",
+      );
+      return;
+    }
     const parsedNeighborhoods = serviceNeighborhoodsText
       .split(",")
       .map((s) => s.trim())
@@ -570,11 +585,14 @@ export function AdminConsole({
         visit_fee_label: visitFeeLabel.trim() || null,
         available_this_week: availableThisWeek,
         isolate_storefront: isolateStorefront,
+        logo_url: logoUrl,
+        gallery_photos: galleryPhotos,
+        photo_rights_confirmed: hasPhotos ? photoRightsConfirmed : undefined,
         service_mode: serviceMode,
         public_status: publicStatus,
       });
       await loadSession(token);
-      showMessage("success", "Perfil comercial e posição no mapa salvos!");
+      showMessage("success", "Perfil comercial, fotos e posição no mapa salvos!");
     } catch (err) {
       showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar.");
     }
@@ -2262,6 +2280,17 @@ export function AdminConsole({
                           />
                           🔒 Blindar minha página própria (ocultar botão &ldquo;Ver no Mapa&rdquo; dentro do meu link para não levar clientes a concorrentes)
                         </label>
+                      </div>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <PhotoGalleryUploader
+                          logoUrl={logoUrl}
+                          galleryPhotos={galleryPhotos}
+                          rightsConfirmed={photoRightsConfirmed}
+                          disabled={!isOrgAdmin}
+                          onChangeLogo={setLogoUrl}
+                          onChangeGallery={setGalleryPhotos}
+                          onChangeRightsConfirmed={setPhotoRightsConfirmed}
+                        />
                       </div>
                       <div style={{ gridColumn: "1 / -1" }}>
                         <LocationPinPicker
