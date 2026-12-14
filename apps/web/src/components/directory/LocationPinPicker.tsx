@@ -35,6 +35,7 @@ export function LocationPinPicker({
     async function init() {
       const ml = await import("maplibre-gl");
       if (cancelled || !containerRef.current || mapRef.current) return;
+      ml.setWorkerUrl("/maplibre-gl-worker.mjs");
       mlRef.current = ml;
 
       const startCenter: [number, number] =

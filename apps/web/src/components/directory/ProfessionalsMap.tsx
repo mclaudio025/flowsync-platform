@@ -86,6 +86,7 @@ export function ProfessionalsMap({
   onSelectRef.current = onSelectBusiness;
 
   const [mapTheme, setMapTheme] = useState<VectorMapTheme>("liberty");
+  const appliedThemeRef = useRef<VectorMapTheme>("liberty");
   const [ready, setReady] = useState(false);
 
   const mappable = useMemo(
@@ -164,6 +165,7 @@ export function ProfessionalsMap({
     async function init() {
       const ml = await import("maplibre-gl");
       if (cancelled || !containerRef.current || mapRef.current) return;
+      ml.setWorkerUrl("/maplibre-gl-worker.mjs");
       mlRef.current = ml;
 
       const map = new ml.Map({
@@ -206,11 +208,12 @@ export function ProfessionalsMap({
     };
   }, []);
 
-  // Switch vector style smoothly when user taps 3D Ruas / Escuro / Limpo
+  // Switch vector style smoothly only when the user picks a different theme
   useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map) return;
+    if (!ready || !map || appliedThemeRef.current === mapTheme) return;
 
+    appliedThemeRef.current = mapTheme;
     const target = MAP_STYLES[mapTheme];
     map.setStyle(target.url);
     map.easeTo({ pitch: target.pitch, duration: 450 });
