@@ -395,6 +395,80 @@ describe("Sprint 1 — Platform Core (Auth, Onboarding, Multi-Tenant, RBAC, Whit
     expect(clickRes.statusCode).toBe(200);
     expect(clickRes.json().data.whatsapp_clicks_count).toBe(1);
 
+    // DIGITAL SERVICE RECEIPT -> VERIFIED SERVICE REVIEW -> OWNER REPLY
+    const createReceiptRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/organizations/${seededOrgId}/receipts`,
+      headers: { authorization: `Bearer ${ownerA.token}` },
+      payload: {
+        customer_name: "Beatriz Cliente",
+        customer_phone: "(85) 99888-7766",
+        service_description: "Faxina Completa 8h",
+        amount_cents: 24000,
+        payment_method: "pix",
+      },
+    });
+    expect(createReceiptRes.statusCode).toBe(201);
+    const receiptCode = createReceiptRes.json().data.receipt.receipt_code as string;
+    expect(receiptCode.startsWith("FS-")).toBe(true);
+
+    const publicReceiptRes = await app.inject({
+      method: "GET",
+      url: `/api/v1/public/receipts/${receiptCode}`,
+    });
+    expect(publicReceiptRes.statusCode).toBe(200);
+    expect(publicReceiptRes.json().data.business.slug).toBe("maria-diarista-express");
+
+    const verifiedInd = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/indications",
+      payload: {
+        author_name: "Beatriz Cliente",
+        author_phone: "(85) 99888-7766",
+        author_neighborhood: "Aldeota",
+        rating: 5,
+        tags: ["Pontual", "Caprichoso"],
+        comment: "Excelente profissional, super recomendo!",
+        receipt_code: receiptCode,
+      },
+    });
+    expect(verifiedInd.statusCode).toBe(201);
+    expect(verifiedInd.json().data.indication.verified_service).toBe(true);
+    const verifiedIndId = verifiedInd.json().data.indication.id as string;
+
+    // Duplicate review on same receipt must be rejected with 409
+    const dupReceiptReview = await app.inject({
+      method: "POST",
+      url: "/api/v1/public/businesses/maria-diarista-express/indications",
+      payload: {
+        author_name: "Beatriz Duplicada",
+        author_phone: "(85) 99888-0000",
+        rating: 5,
+        receipt_code: receiptCode,
+      },
+    });
+    expect(dupReceiptReview.statusCode).toBe(409);
+
+    // Owner right-of-reply
+    const replyRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/organizations/${seededOrgId}/indications/${verifiedIndId}/reply`,
+      headers: { authorization: `Bearer ${ownerA.token}` },
+      payload: { owner_reply: "Muito obrigada pela confiança, Beatriz!" },
+    });
+    expect(replyRes.statusCode).toBe(200);
+    expect(replyRes.json().data.indication.owner_reply).toBe(
+      "Muito obrigada pela confiança, Beatriz!",
+    );
+
+    const indListRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/public/businesses/maria-diarista-express/indications",
+    });
+    expect(indListRes.statusCode).toBe(200);
+    expect(indListRes.json().data.summary.verified_count).toBe(1);
+    expect(indListRes.json().data.summary.breakdown["5"]).toBe(2);
+
     await app.close();
   });
 });

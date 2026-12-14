@@ -6,19 +6,23 @@ import type {
   AuditLogEntry,
   AuthUser,
   BookingRecord,
+  BusinessIndication,
   CreateBookingRequest,
   Customer,
   FiscalInvoice,
   FiscalProviderName,
   FiscalReductionCategory,
+  IndicationsSummary,
   MemberRole,
   OrganizationDetail,
   OrganizationDomain,
   OrganizationFiscalProfile,
   OrganizationMember,
   Professional,
+  ReceiptPaymentMethod,
   ServiceItem,
   ServiceMode,
+  ServiceReceipt,
   StorefrontThemePreset,
   TaxRegime,
 } from "@flowsync/shared-types";
@@ -47,6 +51,7 @@ const SESSION_STORAGE_KEY = "flowsync_admin_token";
 
 type AdminSection =
   | "calendar"
+  | "receipts"
   | "services"
   | "professionals"
   | "customers"
@@ -192,6 +197,18 @@ export function AdminConsole({
   const [fiscalProfile, setFiscalProfile] =
     useState<OrganizationFiscalProfile | null>(null);
   const [fiscalInvoices, setFiscalInvoices] = useState<FiscalInvoice[]>([]);
+  const [receipts, setReceipts] = useState<ServiceReceipt[]>([]);
+  const [orgIndications, setOrgIndications] = useState<BusinessIndication[]>([]);
+  const [orgIndSummary, setOrgIndSummary] = useState<IndicationsSummary | null>(null);
+  const [recCustomerName, setRecCustomerName] = useState("");
+  const [recCustomerPhone, setRecCustomerPhone] = useState("");
+  const [recServiceDesc, setRecServiceDesc] = useState("");
+  const [recAmountReais, setRecAmountReais] = useState("");
+  const [recPaymentMethod, setRecPaymentMethod] = useState<ReceiptPaymentMethod>("pix");
+  const [recIssuerDoc, setRecIssuerDoc] = useState("");
+  const [recNotes, setRecNotes] = useState("");
+  const [lastCreatedReceipt, setLastCreatedReceipt] = useState<ServiceReceipt | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [taxRegime, setTaxRegime] = useState<TaxRegime>("mei");
   const [fiscalCnpj, setFiscalCnpj] = useState("");
   const [municipalReg, setMunicipalReg] = useState("");
@@ -324,6 +341,17 @@ export function AdminConsole({
         setBookings(bookRes.bookings);
         setMembers(membersRes.members);
         setDomains(domainsRes.domains);
+
+        // Load Digital Receipts & Neighbor Indications resiliently
+        const [recRes, indRes] = await Promise.all([
+          platformApi.listReceipts(sessionToken, org.id, 30).catch(() => ({ receipts: [] })),
+          platformApi
+            .listOrganizationIndications(sessionToken, org.id, 50)
+            .catch(() => ({ indications: [], summary: null })),
+        ]);
+        setReceipts(recRes.receipts);
+        setOrgIndications(indRes.indications);
+        setOrgIndSummary(indRes.summary);
 
         if (org.role === "owner" || org.role === "admin" || org.role === "manager") {
           const [fpRes, invRes] = await Promise.all([
@@ -550,6 +578,63 @@ export function AdminConsole({
       showMessage("success", "Tema White-Label e PWA atualizados ao vivo!");
     } catch (err) {
       showMessage("danger", err instanceof Error ? err.message : "Erro ao salvar.");
+    }
+  }
+
+  async function handleCreateReceipt(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !activeOrg) return;
+    const normalized = recAmountReais.replace(/\./g, "").replace(",", ".").trim();
+    const numeric = Number(normalized);
+    if (!Number.isFinite(numeric) || numeric < 0) {
+      showMessage("danger", "Informe um valor válido em reais (ex.: 150,00).");
+      return;
+    }
+    try {
+      const res = await platformApi.createReceipt(token, activeOrg.id, {
+        customer_name: recCustomerName.trim(),
+        customer_phone: recCustomerPhone.trim() || null,
+        service_description: recServiceDesc.trim(),
+        amount_cents: Math.round(numeric * 100),
+        payment_method: recPaymentMethod,
+        issuer_document: recIssuerDoc.trim() || null,
+        notes: recNotes.trim() || null,
+      });
+      setLastCreatedReceipt(res.receipt);
+      setRecCustomerName("");
+      setRecCustomerPhone("");
+      setRecServiceDesc("");
+      setRecAmountReais("");
+      setRecNotes("");
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage(
+        "success",
+        `Recibo ${res.receipt.receipt_code} emitido! Envie no WhatsApp do cliente para ganhar uma avaliação verificada.`,
+      );
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao emitir recibo.",
+      );
+    }
+  }
+
+  async function handleReplyIndication(indicationId: string) {
+    if (!token || !activeOrg) return;
+    const text = (replyDrafts[indicationId] ?? "").trim();
+    if (text.length < 2) return;
+    try {
+      await platformApi.replyToIndication(token, activeOrg.id, indicationId, {
+        owner_reply: text,
+      });
+      setReplyDrafts((prev) => ({ ...prev, [indicationId]: "" }));
+      await loadOrgData(token, activeOrg, calendarDate);
+      showMessage("success", "Resposta publicada na avaliação do cliente!");
+    } catch (err) {
+      showMessage(
+        "danger",
+        err instanceof Error ? err.message : "Erro ao responder avaliação.",
+      );
     }
   }
 
@@ -846,11 +931,12 @@ export function AdminConsole({
     Icon: typeof IconCalendar;
   }> = [
     { key: "calendar", label: "Agenda", Icon: IconCalendar },
+    { key: "receipts", label: "Recibos & Avaliações", Icon: IconFileText },
     { key: "services", label: "Serviços e Preços", Icon: IconScissors },
     { key: "customers", label: "Clientes", Icon: IconUsers },
-    { key: "fiscal", label: "Nota Fiscal (NFS-e)", Icon: IconFileText },
-    { key: "profile", label: "Meu App & Muse", Icon: IconSparkles },
+    { key: "profile", label: "Meu App & Mapa", Icon: IconSparkles },
     { key: "brand", label: "Visual & Cores", Icon: IconPalette },
+    { key: "fiscal", label: "Nota Fiscal (Fase 2)", Icon: IconFileText },
   ];
 
   const advancedNavItems: Array<{
@@ -1665,6 +1751,401 @@ export function AdminConsole({
               ) : null}
 
               {/* FISCAL / NFS-e SECTION (Reforma Tributária 2027) */}
+              {activeSection === "receipts" ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  {/* 1. Emit Digital Receipt in 1 click */}
+                  <section style={cardStyle}>
+                    <div style={{ marginBottom: "14px" }}>
+                      <h2 style={{ margin: "0 0 4px", fontSize: "20px", fontWeight: 700 }}>
+                        🧾 Emitir Recibo Digital + Pedir Avaliação Verificada
+                      </h2>
+                      <p style={{ margin: 0, fontSize: "13px", color: "#64748B", lineHeight: 1.5 }}>
+                        Envie um recibo profissional no WhatsApp do cliente. No rodapé do recibo existe um botão exclusivo para o cliente avaliar você com o selo <strong>✓ Serviço Verificado</strong>, subindo sua nota no mapa do bairro!
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={handleCreateReceipt}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                        gap: "12px",
+                      }}
+                    >
+                      <label style={labelStyle}>
+                        Nome do Cliente
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={recCustomerName}
+                          onChange={(e) => setRecCustomerName(e.target.value)}
+                          placeholder="Ex.: Maria Clara"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        WhatsApp do Cliente (opcional)
+                        <input
+                          type="tel"
+                          value={recCustomerPhone}
+                          onChange={(e) => setRecCustomerPhone(e.target.value)}
+                          placeholder="Ex.: (85) 99999-0000"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        Serviço Realizado
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={recServiceDesc}
+                          onChange={(e) => setRecServiceDesc(e.target.value)}
+                          placeholder="Ex.: Conserto TV 50'' / Faxina 8h / Corte + Barba"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        Valor Recebido (R$)
+                        <input
+                          type="text"
+                          required
+                          value={recAmountReais}
+                          onChange={(e) => setRecAmountReais(e.target.value)}
+                          placeholder="Ex.: 150,00"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        Forma de Pagamento
+                        <select
+                          value={recPaymentMethod}
+                          onChange={(e) => setRecPaymentMethod(e.target.value as ReceiptPaymentMethod)}
+                          style={inputStyle}
+                        >
+                          <option value="pix">Pix</option>
+                          <option value="dinheiro">Dinheiro</option>
+                          <option value="cartao_credito">Cartão de Crédito</option>
+                          <option value="cartao_debito">Cartão de Débito</option>
+                          <option value="transferencia">Transferência</option>
+                        </select>
+                      </label>
+                      <label style={labelStyle}>
+                        Seu CPF / CNPJ no recibo (opcional)
+                        <input
+                          type="text"
+                          value={recIssuerDoc}
+                          onChange={(e) => setRecIssuerDoc(e.target.value)}
+                          placeholder="Ex.: 00.000.000/0001-00"
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>
+                        Observações / Garantia (opcional)
+                        <input
+                          type="text"
+                          value={recNotes}
+                          onChange={(e) => setRecNotes(e.target.value)}
+                          placeholder="Ex.: Garantia de 90 dias na peça trocada."
+                          style={inputStyle}
+                        />
+                      </label>
+                      <div style={{ gridColumn: "1 / -1" }}>
+                        <Button type="submit" variant="primary" style={{ backgroundColor: accentColor }}>
+                          Emitir Recibo Digital
+                        </Button>
+                      </div>
+                    </form>
+
+                    {lastCreatedReceipt ? (() => {
+                      const origin =
+                        typeof window !== "undefined"
+                          ? window.location.origin
+                          : "https://flowsyncapps.com.br";
+                      const receiptUrl = `${origin}/recibo/${lastCreatedReceipt.receipt_code}`;
+                      const digits = (lastCreatedReceipt.customer_phone ?? "").replace(/\D/g, "");
+                      const waPhone = digits ? (digits.startsWith("55") ? digits : `55${digits}`) : "";
+                      const waText = `Olá, ${lastCreatedReceipt.customer_name}! Segue o seu Recibo Digital (${lastCreatedReceipt.receipt_code}) do serviço realizado pela ${activeOrg.profile.display_name}.\n\nSe gostou do atendimento, você pode deixar sua avaliação verificada direto pelo link do recibo (leva 15 segundos): ${receiptUrl}`;
+                      const waHref = waPhone
+                        ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`
+                        : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+                      return (
+                        <div
+                          style={{
+                            marginTop: "16px",
+                            padding: "16px",
+                            borderRadius: "12px",
+                            backgroundColor: "#F0FDF4",
+                            border: "1px solid #86EFAC",
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "12px",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <div>
+                            <strong style={{ color: "#14532D", display: "block", fontSize: "14px" }}>
+                              ✓ Recibo {lastCreatedReceipt.receipt_code} pronto ({formatBrl(lastCreatedReceipt.amount_cents)})!
+                            </strong>
+                            <span style={{ fontSize: "12px", color: "#166534" }}>
+                              Envie agora no WhatsApp de {lastCreatedReceipt.customer_name} para receber uma avaliação verificada.
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            <a
+                              href={waHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                padding: "9px 14px",
+                                borderRadius: "9px",
+                                backgroundColor: "#16A34A",
+                                color: "#FFFFFF",
+                                fontWeight: 700,
+                                fontSize: "13px",
+                                textDecoration: "none",
+                              }}
+                            >
+                              📲 Enviar no WhatsApp
+                            </a>
+                            <a
+                              href={receiptUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{
+                                padding: "9px 14px",
+                                borderRadius: "9px",
+                                border: "1px solid #16A34A",
+                                backgroundColor: "#FFFFFF",
+                                color: "#15803D",
+                                fontWeight: 700,
+                                fontSize: "13px",
+                                textDecoration: "none",
+                              }}
+                            >
+                              🧾 Abrir / Imprimir
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })() : null}
+                  </section>
+
+                  {/* 2. Recent Receipts List */}
+                  <section style={cardStyle}>
+                    <h3 style={{ margin: "0 0 12px", fontSize: "17px", fontWeight: 700 }}>
+                      Recibos Emitidos ({receipts.length})
+                    </h3>
+                    {receipts.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: "13px", color: "#64748B" }}>
+                        Nenhum recibo emitido ainda. Emita o primeiro acima para testar o envio no WhatsApp!
+                      </p>
+                    ) : (
+                      <div style={{ display: "grid", gap: "10px" }}>
+                        {receipts.map((rec) => {
+                          const origin =
+                            typeof window !== "undefined"
+                              ? window.location.origin
+                              : "https://flowsyncapps.com.br";
+                          const recUrl = `${origin}/recibo/${rec.receipt_code}`;
+                          const digits = (rec.customer_phone ?? "").replace(/\D/g, "");
+                          const waPhone = digits ? (digits.startsWith("55") ? digits : `55${digits}`) : "";
+                          const waText = `Olá, ${rec.customer_name}! Segue o Recibo Digital (${rec.receipt_code}) da ${activeOrg.profile.display_name}. Você também pode deixar sua avaliação verificada por aqui: ${recUrl}`;
+                          const waHref = waPhone
+                            ? `https://wa.me/${waPhone}?text=${encodeURIComponent(waText)}`
+                            : `https://wa.me/?text=${encodeURIComponent(waText)}`;
+                          return (
+                            <div
+                              key={rec.id}
+                              style={{
+                                padding: "12px 14px",
+                                borderRadius: "10px",
+                                border: "1px solid #E2E8F0",
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: "12px",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <div>
+                                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                  <strong style={{ fontSize: "14px" }}>{rec.customer_name}</strong>
+                                  <code style={{ fontSize: "11px", color: "#475569", backgroundColor: "#F1F5F9", padding: "2px 6px", borderRadius: "5px" }}>
+                                    {rec.receipt_code}
+                                  </code>
+                                  <StatusBadge tone={rec.reviewed_at ? "success" : "neutral"}>
+                                    {rec.reviewed_at ? "✓ Avaliado" : "Aguardando avaliação"}
+                                  </StatusBadge>
+                                </div>
+                                <div style={{ fontSize: "12px", color: "#64748B", marginTop: "3px" }}>
+                                  {rec.service_description} • <strong>{formatBrl(rec.amount_cents)}</strong>
+                                </div>
+                              </div>
+                              <div style={{ display: "flex", gap: "8px" }}>
+                                <a
+                                  href={waHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    padding: "7px 11px",
+                                    borderRadius: "8px",
+                                    backgroundColor: "#16A34A",
+                                    color: "#FFFFFF",
+                                    fontSize: "12px",
+                                    fontWeight: 700,
+                                    textDecoration: "none",
+                                  }}
+                                >
+                                  📲 WhatsApp
+                                </a>
+                                <a
+                                  href={recUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    padding: "7px 11px",
+                                    borderRadius: "8px",
+                                    border: "1px solid #CBD5E1",
+                                    color: "#0F172A",
+                                    fontSize: "12px",
+                                    fontWeight: 600,
+                                    textDecoration: "none",
+                                  }}
+                                >
+                                  Ver Recibo
+                                </a>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* 3. Customer Reviews & Right of Reply */}
+                  <section style={cardStyle}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "14px" }}>
+                      <div>
+                        <h3 style={{ margin: "0 0 4px", fontSize: "18px", fontWeight: 700 }}>
+                          ⭐ Avaliações &amp; Indicações Recebidas
+                        </h3>
+                        <p style={{ margin: 0, fontSize: "13px", color: "#64748B" }}>
+                          Responda publicamente às avaliações dos seus clientes para aumentar ainda mais a confiança no bairro.
+                        </p>
+                      </div>
+                      {orgIndSummary && orgIndSummary.total > 0 ? (
+                        <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706" }}>
+                          ★ {orgIndSummary.rating_avg.toFixed(1)} ({orgIndSummary.total} • {orgIndSummary.verified_count} verificadas)
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {orgIndications.length === 0 ? (
+                      <p style={{ margin: 0, fontSize: "13px", color: "#64748B" }}>
+                        Ainda não há avaliações recebidas. Emita um Recibo Digital acima e envie no WhatsApp do cliente!
+                      </p>
+                    ) : (
+                      <div style={{ display: "grid", gap: "12px" }}>
+                        {orgIndications.map((ind) => (
+                          <div
+                            key={ind.id}
+                            style={{
+                              padding: "14px",
+                              borderRadius: "12px",
+                              border: "1px solid #E2E8F0",
+                              backgroundColor: "#F8FAFC",
+                              display: "grid",
+                              gap: "8px",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                <strong style={{ fontSize: "14px" }}>{ind.author_name}</strong>
+                                {ind.author_neighborhood ? (
+                                  <span style={{ fontSize: "12px", color: "#64748B" }}>• {ind.author_neighborhood}</span>
+                                ) : null}
+                                {ind.verified_service ? (
+                                  <StatusBadge tone="success">✓ Serviço Verificado</StatusBadge>
+                                ) : null}
+                              </div>
+                              <span style={{ color: "#D97706", fontWeight: 700 }}>
+                                {"★".repeat(ind.rating)}
+                              </span>
+                            </div>
+
+                            {(ind.tags?.length ?? 0) > 0 ? (
+                              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                {ind.tags.map((t) => (
+                                  <span
+                                    key={t}
+                                    style={{
+                                      fontSize: "11px",
+                                      padding: "2px 8px",
+                                      borderRadius: "999px",
+                                      backgroundColor: "#E2E8F0",
+                                      color: "#334155",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+
+                            {ind.comment ? (
+                              <p style={{ margin: 0, fontSize: "13px", color: "#0F172A" }}>
+                                &ldquo;{ind.comment}&rdquo;
+                              </p>
+                            ) : null}
+
+                            {ind.owner_reply ? (
+                              <div
+                                style={{
+                                  padding: "9px 12px",
+                                  borderRadius: "8px",
+                                  backgroundColor: "#FFFFFF",
+                                  borderLeft: `3px solid ${accentColor}`,
+                                  fontSize: "12px",
+                                  color: "#334155",
+                                }}
+                              >
+                                <strong>Sua resposta:</strong> {ind.owner_reply}
+                              </div>
+                            ) : (
+                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                <input
+                                  type="text"
+                                  value={replyDrafts[ind.id] ?? ""}
+                                  onChange={(e) =>
+                                    setReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [ind.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Escreva um agradecimento ou resposta pública..."
+                                  style={{ ...inputStyle, flex: "1 1 220px" }}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() => handleReplyIndication(ind.id)}
+                                >
+                                  Responder
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              ) : null}
+
               {activeSection === "fiscal" ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
                   <div

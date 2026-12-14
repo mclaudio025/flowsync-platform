@@ -8,6 +8,8 @@ import type {
   CreateBusinessIndicationRequest,
   CreateBusinessReportRequest,
   CreateOrganizationRequest,
+  CreateServiceReceiptRequest,
+  IndicationsSummary,
   InviteMemberRequest,
   MemberRole,
   MemberStatus,
@@ -16,6 +18,8 @@ import type {
   OrganizationMember,
   OrganizationSettings,
   PublicStorefrontPayload,
+  ReplyIndicationRequest,
+  ServiceReceipt,
   UpdateBusinessProfileRequest,
   UpdateMemberRequest,
   UpdateOrganizationRequest,
@@ -845,10 +849,54 @@ export class SupabasePlatformRepository implements PlatformRepository {
     return results.slice(0, limit);
   }
 
+  private normalizeIndicationRow(row: Record<string, unknown>): BusinessIndication {
+    return {
+      id: row.id as string,
+      organization_id: row.organization_id as string,
+      author_name: row.author_name as string,
+      author_neighborhood: (row.author_neighborhood as string | null) ?? null,
+      rating: Number(row.rating ?? 5),
+      comment: (row.comment as string | null) ?? null,
+      tags: Array.isArray(row.tags) ? (row.tags as string[]) : [],
+      verified_service: Boolean(row.verified_service),
+      receipt_id: (row.receipt_id as string | null) ?? null,
+      owner_reply: (row.owner_reply as string | null) ?? null,
+      owner_replied_at: (row.owner_replied_at as string | null) ?? null,
+      created_at: row.created_at as string,
+    };
+  }
+
+  private computeIndicationsSummary(list: BusinessIndication[]): IndicationsSummary {
+    const breakdown = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+    const tagCounts = new Map<string, number>();
+    let sum = 0;
+    let verifiedCount = 0;
+    for (const item of list) {
+      const r = Math.min(5, Math.max(1, Math.round(item.rating))) as 1 | 2 | 3 | 4 | 5;
+      breakdown[String(r) as keyof typeof breakdown] += 1;
+      sum += r;
+      if (item.verified_service) verifiedCount += 1;
+      for (const tag of item.tags ?? []) {
+        tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+      }
+    }
+    const top_tags = Array.from(tagCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([tag, count]) => ({ tag, count }));
+    return {
+      total: list.length,
+      verified_count: verifiedCount,
+      rating_avg: list.length > 0 ? Number((sum / list.length).toFixed(2)) : 0,
+      breakdown,
+      top_tags,
+    };
+  }
+
   async listBusinessIndications(
     slug: string,
-    limit = 10,
-  ): Promise<BusinessIndication[]> {
+    limit = 20,
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }> {
     const { data: org } = await this.clients.admin
       .from("organizations")
       .select("id")
@@ -856,16 +904,44 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .eq("status", "active")
       .maybeSingle();
 
-    if (!org) return [];
+    if (!org) {
+      return { indications: [], summary: this.computeIndicationsSummary([]) };
+    }
 
     const { data } = await this.clients.admin
       .from("business_indications")
       .select("*")
       .eq("organization_id", org.id)
       .order("created_at", { ascending: false })
-      .limit(limit);
+      .limit(100);
 
-    return (data ?? []) as BusinessIndication[];
+    const normalized = (data ?? []).map((row) =>
+      this.normalizeIndicationRow(row as Record<string, unknown>),
+    );
+    return {
+      indications: normalized.slice(0, limit),
+      summary: this.computeIndicationsSummary(normalized),
+    };
+  }
+
+  async listOrganizationIndications(
+    organizationId: string,
+    limit = 50,
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }> {
+    const { data } = await this.clients.admin
+      .from("business_indications")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    const normalized = (data ?? []).map((row) =>
+      this.normalizeIndicationRow(row as Record<string, unknown>),
+    );
+    return {
+      indications: normalized.slice(0, limit),
+      summary: this.computeIndicationsSummary(normalized),
+    };
   }
 
   async addBusinessIndication(
@@ -902,26 +978,60 @@ export class SupabasePlatformRepository implements PlatformRepository {
       throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
     }
 
+    let verifiedService = false;
+    let linkedReceiptId: string | null = null;
+    if (input.receipt_code?.trim()) {
+      const normalizedCode = input.receipt_code.trim().toUpperCase();
+      const { data: rec } = await this.clients.admin
+        .from("service_receipts")
+        .select("id, organization_id, reviewed_at")
+        .eq("receipt_code", normalizedCode)
+        .maybeSingle();
+
+      if (!rec || rec.organization_id !== orgId) {
+        throw new PlatformError(
+          404,
+          "RESOURCE_NOT_FOUND",
+          "Código de recibo inválido para este profissional.",
+        );
+      }
+      if (rec.reviewed_at) {
+        throw new PlatformError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Este recibo já foi avaliado anteriormente.",
+        );
+      }
+      verifiedService = true;
+      linkedReceiptId = rec.id as string;
+    }
+
     const phoneDigits = input.author_phone.replace(/\D/g, "");
     const phoneHash = crypto
       .createHash("sha256")
       .update(`${orgId}:${phoneDigits}`)
       .digest("hex");
 
-    const { data: existingVote } = await this.clients.admin
-      .from("business_indications")
-      .select("id")
-      .eq("organization_id", orgId)
-      .eq("author_phone_hash", phoneHash)
-      .maybeSingle();
+    if (!verifiedService) {
+      const { data: existingVote } = await this.clients.admin
+        .from("business_indications")
+        .select("id")
+        .eq("organization_id", orgId)
+        .eq("author_phone_hash", phoneHash)
+        .maybeSingle();
 
-    if (existingVote) {
-      throw new PlatformError(
-        409,
-        "IDEMPOTENCY_CONFLICT",
-        "Este número de WhatsApp já enviou uma indicação para este profissional.",
-      );
+      if (existingVote) {
+        throw new PlatformError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Este número de WhatsApp já enviou uma indicação para este profissional.",
+        );
+      }
     }
+
+    const cleanTags = Array.from(
+      new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean)),
+    ).slice(0, 5);
 
     const profile = this.normalizeProfileRow(rawProfile as Record<string, unknown>);
     const { data: inserted, error: insertErr } = await this.clients.admin
@@ -932,10 +1042,13 @@ export class SupabasePlatformRepository implements PlatformRepository {
         author_neighborhood: input.author_neighborhood?.trim() || null,
         rating: input.rating,
         comment: input.comment?.trim() || null,
-        author_phone_hash: phoneHash,
+        tags: cleanTags,
+        verified_service: verifiedService,
+        receipt_id: linkedReceiptId,
+        author_phone_hash: verifiedService ? null : phoneHash,
         ip_hash: meta?.ipHash ?? null,
       })
-      .select("id, organization_id, author_name, author_neighborhood, rating, comment, created_at")
+      .select("*")
       .single();
 
     if (insertErr || !inserted) {
@@ -944,9 +1057,16 @@ export class SupabasePlatformRepository implements PlatformRepository {
         isUnique ? 409 : 500,
         isUnique ? "IDEMPOTENCY_CONFLICT" : "INTERNAL_ERROR",
         isUnique
-          ? "Este número de WhatsApp já enviou uma indicação para este profissional."
+          ? "Já existe uma indicação registrada para este recibo ou número."
           : insertErr?.message ?? "Não foi possível registrar a indicação.",
       );
+    }
+
+    if (linkedReceiptId) {
+      await this.clients.admin
+        .from("service_receipts")
+        .update({ reviewed_at: new Date().toISOString() })
+        .eq("id", linkedReceiptId);
     }
 
     const prevCount = profile.reviews_count ?? 0;
@@ -973,11 +1093,138 @@ export class SupabasePlatformRepository implements PlatformRepository {
       .eq("organization_id", orgId);
 
     return {
-      indication: inserted as BusinessIndication,
+      indication: this.normalizeIndicationRow(inserted as Record<string, unknown>),
       indications_count: newIndicationsCount,
       rating_avg: newRatingAvg,
       reviews_count: newReviewsCount,
       highlight_quote: newQuote,
+    };
+  }
+
+  async replyToIndication(
+    organizationId: string,
+    indicationId: string,
+    input: ReplyIndicationRequest,
+  ): Promise<BusinessIndication> {
+    const { data, error } = await this.clients.admin
+      .from("business_indications")
+      .update({
+        owner_reply: input.owner_reply.trim(),
+        owner_replied_at: new Date().toISOString(),
+      })
+      .eq("id", indicationId)
+      .eq("organization_id", organizationId)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(
+        404,
+        "RESOURCE_NOT_FOUND",
+        error?.message ?? "Avaliação não encontrada.",
+      );
+    }
+    return this.normalizeIndicationRow(data as Record<string, unknown>);
+  }
+
+  async createServiceReceipt(
+    organizationId: string,
+    input: CreateServiceReceiptRequest,
+  ): Promise<ServiceReceipt> {
+    const { data: profile } = await this.clients.admin
+      .from("business_profiles")
+      .select("display_name")
+      .eq("organization_id", organizationId)
+      .maybeSingle();
+
+    if (!profile) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Estabelecimento não encontrado.");
+    }
+
+    const shortCode = `FS-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const { data, error } = await this.clients.admin
+      .from("service_receipts")
+      .insert({
+        organization_id: organizationId,
+        receipt_code: shortCode,
+        customer_name: input.customer_name.trim(),
+        customer_phone: input.customer_phone?.trim() || null,
+        service_description: input.service_description.trim(),
+        amount_cents: input.amount_cents,
+        payment_method: input.payment_method,
+        notes: input.notes?.trim() || null,
+        issued_by_name: profile.display_name as string,
+        issuer_document: input.issuer_document?.trim() || null,
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new PlatformError(
+        500,
+        "INTERNAL_ERROR",
+        error?.message ?? "Não foi possível emitir o recibo digital.",
+      );
+    }
+    return data as ServiceReceipt;
+  }
+
+  async listServiceReceipts(
+    organizationId: string,
+    limit = 30,
+  ): Promise<ServiceReceipt[]> {
+    const { data } = await this.clients.admin
+      .from("service_receipts")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("issued_at", { ascending: false })
+      .limit(limit);
+
+    return (data ?? []) as ServiceReceipt[];
+  }
+
+  async getPublicReceiptByCode(code: string) {
+    const { data: receipt } = await this.clients.admin
+      .from("service_receipts")
+      .select("*")
+      .eq("receipt_code", code.trim().toUpperCase())
+      .maybeSingle();
+
+    if (!receipt) return undefined;
+    const orgId = receipt.organization_id as string;
+    const [{ data: org }, { data: profile }, { data: settings }] =
+      await Promise.all([
+        this.clients.admin
+          .from("organizations")
+          .select("slug")
+          .eq("id", orgId)
+          .maybeSingle(),
+        this.clients.admin
+          .from("business_profiles")
+          .select("display_name, business_category, phone, neighborhood, city, state, logo_url")
+          .eq("organization_id", orgId)
+          .maybeSingle(),
+        this.clients.admin
+          .from("organization_settings")
+          .select("brand_primary")
+          .eq("organization_id", orgId)
+          .maybeSingle(),
+      ]);
+
+    if (!org || !profile || !settings) return undefined;
+    return {
+      receipt: receipt as ServiceReceipt,
+      business: {
+        slug: org.slug as string,
+        display_name: profile.display_name as string,
+        business_category: profile.business_category as string,
+        phone: (profile.phone as string | null) ?? null,
+        neighborhood: (profile.neighborhood as string | null) ?? null,
+        city: (profile.city as string | null) ?? null,
+        state: (profile.state as string | null) ?? null,
+        logo_url: (profile.logo_url as string | null) ?? null,
+        brand_primary: (settings.brand_primary as string) ?? "#22C55E",
+      },
     };
   }
 

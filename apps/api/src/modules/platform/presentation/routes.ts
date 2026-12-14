@@ -5,9 +5,11 @@ import {
   CreateBusinessIndicationRequestSchema,
   CreateBusinessReportRequestSchema,
   CreateOrganizationRequestSchema,
+  CreateServiceReceiptRequestSchema,
   InviteMemberRequestSchema,
   LoginRequestSchema,
   RegisterRequestSchema,
+  ReplyIndicationRequestSchema,
   UpdateBusinessProfileRequestSchema,
   UpdateMemberRequestSchema,
   UpdateOrganizationRequestSchema,
@@ -759,15 +761,103 @@ export async function registerPlatformRoutes(
   app.get<{ Params: { slug: string }; Querystring: { limit?: string } }>(
     "/api/v1/public/businesses/:slug/indications",
     async (req) => {
-      const rawLimit = Number(req.query.limit ?? 10);
+      const rawLimit = Number(req.query.limit ?? 20);
       const limit = Number.isFinite(rawLimit)
         ? Math.min(Math.max(Math.floor(rawLimit), 1), 50)
-        : 10;
-      const indications = await repo.listBusinessIndications(
+        : 20;
+      const result = await repo.listBusinessIndications(
         req.params.slug,
         limit,
       );
-      return createSuccessEnvelope({ indications }, req.id);
+      return createSuccessEnvelope(result, req.id);
+    },
+  );
+
+  // Admin: Digital Receipts & Customer Review Replies
+  app.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
+    "/api/v1/organizations/:id/receipts",
+    { preHandler: requireOrgRole() },
+    async (req) => {
+      const rawLimit = Number(req.query.limit ?? 30);
+      const limit = Number.isFinite(rawLimit)
+        ? Math.min(Math.max(Math.floor(rawLimit), 1), 100)
+        : 30;
+      const receipts = await repo.listServiceReceipts(req.params.id, limit);
+      return createSuccessEnvelope({ receipts }, req.id);
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/api/v1/organizations/:id/receipts",
+    { preHandler: requireOrgRole() },
+    async (req, reply) => {
+      const data = parseOrFail(
+        CreateServiceReceiptRequestSchema,
+        req.body,
+        "Informe nome do cliente, descrição do serviço e valor.",
+      );
+      const receipt = await repo.createServiceReceipt(req.params.id, data);
+      await repo.appendAuditLog({
+        organization_id: req.params.id,
+        actor_type: "user",
+        actor_id: req.userSession!.userId,
+        action: "receipt.created",
+        resource_type: "service_receipt",
+        resource_id: receipt.id,
+        metadata: { receipt_code: receipt.receipt_code, amount_cents: receipt.amount_cents },
+      });
+      return reply.status(201).send(createSuccessEnvelope({ receipt }, req.id));
+    },
+  );
+
+  app.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
+    "/api/v1/organizations/:id/indications",
+    { preHandler: requireOrgRole() },
+    async (req) => {
+      const rawLimit = Number(req.query.limit ?? 50);
+      const limit = Number.isFinite(rawLimit)
+        ? Math.min(Math.max(Math.floor(rawLimit), 1), 100)
+        : 50;
+      const result = await repo.listOrganizationIndications(req.params.id, limit);
+      return createSuccessEnvelope(result, req.id);
+    },
+  );
+
+  app.post<{ Params: { id: string; indicationId: string } }>(
+    "/api/v1/organizations/:id/indications/:indicationId/reply",
+    { preHandler: requireOrgRole(["owner", "admin", "manager"]) },
+    async (req) => {
+      const data = parseOrFail(
+        ReplyIndicationRequestSchema,
+        req.body,
+        "Escreva sua resposta ao cliente.",
+      );
+      const indication = await repo.replyToIndication(
+        req.params.id,
+        req.params.indicationId,
+        data,
+      );
+      return createSuccessEnvelope({ indication }, req.id);
+    },
+  );
+
+  // Public Digital Receipt Viewer
+  app.get<{ Params: { code: string } }>(
+    "/api/v1/public/receipts/:code",
+    async (req, reply) => {
+      const result = await repo.getPublicReceiptByCode(req.params.code);
+      if (!result) {
+        return reply
+          .status(404)
+          .send(
+            createErrorEnvelope(
+              "RESOURCE_NOT_FOUND",
+              "Recibo não encontrado.",
+              req.id,
+            ),
+          );
+      }
+      return createSuccessEnvelope(result, req.id);
     },
   );
 

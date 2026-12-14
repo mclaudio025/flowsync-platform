@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import type { PublicStorefrontPayload, ReportReason } from "@flowsync/shared-types";
+import {
+  REVIEW_PRAISE_TAGS,
+  type PublicStorefrontPayload,
+  type ReportReason,
+} from "@flowsync/shared-types";
 import { platformApi } from "@/lib/api-client";
 import {
   DIRECTORY_CATEGORIES,
@@ -74,6 +78,7 @@ export function DirectoryExplorer({
   const [indPhone, setIndPhone] = useState("");
   const [indNeighborhood, setIndNeighborhood] = useState("");
   const [indRating, setIndRating] = useState(5);
+  const [indTags, setIndTags] = useState<string[]>(["Pontual"]);
   const [indComment, setIndComment] = useState("");
   const [indSubmitting, setIndSubmitting] = useState(false);
   const [indFeedback, setIndFeedback] = useState<string | null>(null);
@@ -212,6 +217,7 @@ export function DirectoryExplorer({
         author_phone: indPhone.trim(),
         author_neighborhood: indNeighborhood.trim() || null,
         rating: indRating,
+        tags: indTags,
         comment: indComment.trim() || null,
       });
 
@@ -1156,6 +1162,47 @@ export function DirectoryExplorer({
                       ★
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "12px", color: "#CBD5E1", marginBottom: "6px" }}>
+                  O que você mais elogia? (opcional)
+                </label>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  {REVIEW_PRAISE_TAGS.map((tag) => {
+                    const active = indTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setIndTags((prev) =>
+                            prev.includes(tag)
+                              ? prev.filter((t) => t !== tag)
+                              : [...prev, tag].slice(0, 5),
+                          )
+                        }
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "999px",
+                          border: active
+                            ? "1.5px solid #22C55E"
+                            : "1px solid rgba(148, 163, 184, 0.24)",
+                          backgroundColor: active
+                            ? "rgba(34, 197, 94, 0.16)"
+                            : "#0B1014",
+                          color: active ? "#4ADE80" : "#CBD5E1",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {active ? "✓ " : ""}
+                        {tag}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

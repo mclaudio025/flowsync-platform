@@ -7,6 +7,8 @@ import type {
   CreateBusinessIndicationRequest,
   CreateBusinessReportRequest,
   CreateOrganizationRequest,
+  CreateServiceReceiptRequest,
+  IndicationsSummary,
   InviteMemberRequest,
   MemberRole,
   MemberStatus,
@@ -15,6 +17,8 @@ import type {
   OrganizationMember,
   OrganizationSettings,
   PublicStorefrontPayload,
+  ReplyIndicationRequest,
+  ServiceReceipt,
   UpdateBusinessProfileRequest,
   UpdateMemberRequest,
   UpdateOrganizationRequest,
@@ -128,7 +132,11 @@ export interface PlatformRepository {
   listBusinessIndications(
     slug: string,
     limit?: number,
-  ): Promise<BusinessIndication[]>;
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }>;
+  listOrganizationIndications(
+    organizationId: string,
+    limit?: number,
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }>;
   addBusinessIndication(
     slug: string,
     input: CreateBusinessIndicationRequest,
@@ -140,11 +148,43 @@ export interface PlatformRepository {
     reviews_count: number;
     highlight_quote: string | null;
   }>;
+  replyToIndication(
+    organizationId: string,
+    indicationId: string,
+    input: ReplyIndicationRequest,
+  ): Promise<BusinessIndication>;
   createBusinessReport(
     slug: string,
     input: CreateBusinessReportRequest,
   ): Promise<{ id: string; status: string }>;
   recordWhatsappContactClick(slug: string): Promise<{ whatsapp_clicks_count: number }>;
+
+  // Digital Service Receipts (Paid feature + Verified Review Loop)
+  createServiceReceipt(
+    organizationId: string,
+    input: CreateServiceReceiptRequest,
+  ): Promise<ServiceReceipt>;
+  listServiceReceipts(
+    organizationId: string,
+    limit?: number,
+  ): Promise<ServiceReceipt[]>;
+  getPublicReceiptByCode(code: string): Promise<
+    | {
+        receipt: ServiceReceipt;
+        business: {
+          slug: string;
+          display_name: string;
+          business_category: string;
+          phone: string | null;
+          neighborhood: string | null;
+          city: string | null;
+          state: string | null;
+          logo_url: string | null;
+          brand_primary: string;
+        };
+      }
+    | undefined
+  >;
 
   // Audit Logs
   appendAuditLog(input: AppendAuditLogInput): Promise<AuditLogEntry>;

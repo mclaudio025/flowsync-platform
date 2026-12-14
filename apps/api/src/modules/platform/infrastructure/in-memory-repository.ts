@@ -7,6 +7,8 @@ import type {
   CreateBusinessIndicationRequest,
   CreateBusinessReportRequest,
   CreateOrganizationRequest,
+  CreateServiceReceiptRequest,
+  IndicationsSummary,
   InviteMemberRequest,
   MemberRole,
   MemberStatus,
@@ -16,6 +18,8 @@ import type {
   OrganizationSettings,
   OrganizationStatus,
   PublicStorefrontPayload,
+  ReplyIndicationRequest,
+  ServiceReceipt,
   UpdateBusinessProfileRequest,
   UpdateMemberRequest,
   UpdateOrganizationRequest,
@@ -66,6 +70,8 @@ export class InMemoryPlatformRepository implements PlatformRepository {
   private readonly domainsByName = new Map<string, string>();
   private readonly indications = new Map<string, BusinessIndication[]>();
   private readonly indicationPhoneHashes = new Map<string, Set<string>>();
+  private readonly receipts = new Map<string, ServiceReceipt>();
+  private readonly receiptsByCode = new Map<string, string>();
   private readonly reports: Array<{
     id: string;
     organization_id: string;
@@ -785,14 +791,57 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     return results.slice(0, limit);
   }
 
+  private computeIndicationsSummary(list: BusinessIndication[]): IndicationsSummary {
+    const breakdown = { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+    const tagCounts = new Map<string, number>();
+    let sum = 0;
+    let verifiedCount = 0;
+    for (const item of list) {
+      const r = Math.min(5, Math.max(1, Math.round(item.rating))) as 1 | 2 | 3 | 4 | 5;
+      breakdown[String(r) as keyof typeof breakdown] += 1;
+      sum += r;
+      if (item.verified_service) verifiedCount += 1;
+      for (const tag of item.tags ?? []) {
+        tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+      }
+    }
+    const top_tags = Array.from(tagCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([tag, count]) => ({ tag, count }));
+    return {
+      total: list.length,
+      verified_count: verifiedCount,
+      rating_avg: list.length > 0 ? Number((sum / list.length).toFixed(2)) : 0,
+      breakdown,
+      top_tags,
+    };
+  }
+
   async listBusinessIndications(
     slug: string,
-    limit = 10,
-  ): Promise<BusinessIndication[]> {
+    limit = 20,
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }> {
     const orgId = this.orgsBySlug.get(slug.trim().toLowerCase());
-    if (!orgId) return [];
+    if (!orgId) {
+      return { indications: [], summary: this.computeIndicationsSummary([]) };
+    }
     const list = this.indications.get(orgId) ?? [];
-    return list.slice(0, limit);
+    return {
+      indications: list.slice(0, limit),
+      summary: this.computeIndicationsSummary(list),
+    };
+  }
+
+  async listOrganizationIndications(
+    organizationId: string,
+    limit = 50,
+  ): Promise<{ indications: BusinessIndication[]; summary: IndicationsSummary }> {
+    const list = this.indications.get(organizationId) ?? [];
+    return {
+      indications: list.slice(0, limit),
+      summary: this.computeIndicationsSummary(list),
+    };
   }
 
   async addBusinessIndication(
@@ -815,6 +864,30 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Profissional não publicado.");
     }
 
+    let verifiedService = false;
+    let linkedReceipt: ServiceReceipt | undefined;
+    if (input.receipt_code?.trim()) {
+      const normalizedCode = input.receipt_code.trim().toUpperCase();
+      const recId = this.receiptsByCode.get(normalizedCode);
+      const rec = recId ? this.receipts.get(recId) : undefined;
+      if (!rec || rec.organization_id !== orgId) {
+        throw new PlatformError(
+          404,
+          "RESOURCE_NOT_FOUND",
+          "Código de recibo inválido para este profissional.",
+        );
+      }
+      if (rec.reviewed_at) {
+        throw new PlatformError(
+          409,
+          "IDEMPOTENCY_CONFLICT",
+          "Este recibo já foi avaliado anteriormente.",
+        );
+      }
+      verifiedService = true;
+      linkedReceipt = rec;
+    }
+
     const phoneDigits = input.author_phone.replace(/\D/g, "");
     const phoneHash = crypto
       .createHash("sha256")
@@ -822,7 +895,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       .digest("hex");
 
     const seenPhones = this.indicationPhoneHashes.get(orgId) ?? new Set<string>();
-    if (seenPhones.has(phoneHash)) {
+    if (!verifiedService && seenPhones.has(phoneHash)) {
       throw new PlatformError(
         409,
         "IDEMPOTENCY_CONFLICT",
@@ -832,6 +905,7 @@ export class InMemoryPlatformRepository implements PlatformRepository {
     seenPhones.add(phoneHash);
     this.indicationPhoneHashes.set(orgId, seenPhones);
 
+    const now = new Date().toISOString();
     const indication: BusinessIndication = {
       id: crypto.randomUUID(),
       organization_id: orgId,
@@ -839,8 +913,17 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       author_neighborhood: input.author_neighborhood?.trim() || null,
       rating: input.rating,
       comment: input.comment?.trim() || null,
-      created_at: new Date().toISOString(),
+      tags: Array.from(new Set((input.tags ?? []).map((t) => t.trim()).filter(Boolean))).slice(0, 5),
+      verified_service: verifiedService,
+      receipt_id: linkedReceipt?.id ?? null,
+      owner_reply: null,
+      owner_replied_at: null,
+      created_at: now,
     };
+
+    if (linkedReceipt) {
+      this.receipts.set(linkedReceipt.id, { ...linkedReceipt, reviewed_at: now });
+    }
 
     const existingList = this.indications.get(orgId) ?? [];
     existingList.unshift(indication);
@@ -872,6 +955,87 @@ export class InMemoryPlatformRepository implements PlatformRepository {
       rating_avg: newRatingAvg,
       reviews_count: newReviewsCount,
       highlight_quote: newQuote,
+    };
+  }
+
+  async replyToIndication(
+    organizationId: string,
+    indicationId: string,
+    input: ReplyIndicationRequest,
+  ): Promise<BusinessIndication> {
+    const list = this.indications.get(organizationId) ?? [];
+    const target = list.find((i) => i.id === indicationId);
+    if (!target) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Avaliação não encontrada.");
+    }
+    target.owner_reply = input.owner_reply.trim();
+    target.owner_replied_at = new Date().toISOString();
+    return target;
+  }
+
+  async createServiceReceipt(
+    organizationId: string,
+    input: CreateServiceReceiptRequest,
+  ): Promise<ServiceReceipt> {
+    const profile = this.profiles.get(organizationId);
+    if (!profile) {
+      throw new PlatformError(404, "RESOURCE_NOT_FOUND", "Estabelecimento não encontrado.");
+    }
+    const now = new Date().toISOString();
+    const shortCode = `FS-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const receipt: ServiceReceipt = {
+      id: crypto.randomUUID(),
+      organization_id: organizationId,
+      receipt_code: shortCode,
+      customer_name: input.customer_name.trim(),
+      customer_phone: input.customer_phone?.trim() || null,
+      service_description: input.service_description.trim(),
+      amount_cents: input.amount_cents,
+      payment_method: input.payment_method,
+      notes: input.notes?.trim() || null,
+      issued_by_name: profile.display_name,
+      issuer_document: input.issuer_document?.trim() || null,
+      issued_at: now,
+      reviewed_at: null,
+      created_at: now,
+    };
+    this.receipts.set(receipt.id, receipt);
+    this.receiptsByCode.set(shortCode, receipt.id);
+    return receipt;
+  }
+
+  async listServiceReceipts(
+    organizationId: string,
+    limit = 30,
+  ): Promise<ServiceReceipt[]> {
+    return Array.from(this.receipts.values())
+      .filter((r) => r.organization_id === organizationId)
+      .sort((a, b) => b.issued_at.localeCompare(a.issued_at))
+      .slice(0, limit);
+  }
+
+  async getPublicReceiptByCode(code: string) {
+    const id = this.receiptsByCode.get(code.trim().toUpperCase());
+    if (!id) return undefined;
+    const receipt = this.receipts.get(id);
+    if (!receipt) return undefined;
+    const org = this.orgs.get(receipt.organization_id);
+    const profile = this.profiles.get(receipt.organization_id);
+    const settings = this.settings.get(receipt.organization_id);
+    if (!org || !profile || !settings) return undefined;
+    return {
+      receipt,
+      business: {
+        slug: org.slug,
+        display_name: profile.display_name,
+        business_category: profile.business_category,
+        phone: profile.phone ?? null,
+        neighborhood: profile.neighborhood ?? null,
+        city: profile.city ?? null,
+        state: profile.state ?? null,
+        logo_url: profile.logo_url ?? null,
+        brand_primary: settings.brand_primary,
+      },
     };
   }
 

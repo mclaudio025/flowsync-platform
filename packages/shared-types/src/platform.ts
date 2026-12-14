@@ -156,6 +156,62 @@ export type UpdateBusinessProfileRequest = z.infer<
   typeof UpdateBusinessProfileRequestSchema
 >;
 
+export const ReceiptPaymentMethodSchema = z.enum([
+  "pix",
+  "dinheiro",
+  "cartao_credito",
+  "cartao_debito",
+  "transferencia",
+]);
+export type ReceiptPaymentMethod = z.infer<typeof ReceiptPaymentMethodSchema>;
+
+export const REVIEW_PRAISE_TAGS = [
+  "Pontual",
+  "Preço justo",
+  "Caprichoso",
+  "Responde rápido",
+  "Confiança",
+] as const;
+
+export const ServiceReceiptSchema = z.object({
+  id: z.string().uuid(),
+  organization_id: z.string().uuid(),
+  receipt_code: z.string(),
+  customer_name: z.string(),
+  customer_phone: z.string().nullable().optional(),
+  service_description: z.string(),
+  amount_cents: z.number().int().nonnegative(),
+  payment_method: ReceiptPaymentMethodSchema,
+  notes: z.string().nullable().optional(),
+  issued_by_name: z.string(),
+  issuer_document: z.string().nullable().optional(),
+  issued_at: z.string(),
+  reviewed_at: z.string().nullable().optional(),
+  created_at: z.string(),
+});
+export type ServiceReceipt = z.infer<typeof ServiceReceiptSchema>;
+
+export const CreateServiceReceiptRequestSchema = z.object({
+  customer_name: z
+    .string()
+    .trim()
+    .min(2, "Informe o nome do cliente.")
+    .max(120),
+  customer_phone: z.string().trim().max(32).nullable().optional(),
+  service_description: z
+    .string()
+    .trim()
+    .min(2, "Descreva o serviço realizado.")
+    .max(240),
+  amount_cents: z.number().int().nonnegative().max(100_000_000),
+  payment_method: ReceiptPaymentMethodSchema.default("pix"),
+  issuer_document: z.string().trim().max(32).nullable().optional(),
+  notes: z.string().trim().max(300).nullable().optional(),
+});
+export type CreateServiceReceiptRequest = z.infer<
+  typeof CreateServiceReceiptRequestSchema
+>;
+
 export const BusinessIndicationSchema = z.object({
   id: z.string().uuid(),
   organization_id: z.string().uuid(),
@@ -163,9 +219,34 @@ export const BusinessIndicationSchema = z.object({
   author_neighborhood: z.string().nullable().optional(),
   rating: z.number().int().min(1).max(5),
   comment: z.string().nullable().optional(),
-  created_at: z.string().datetime(),
+  tags: z.array(z.string()).default([]),
+  verified_service: z.boolean().default(false),
+  receipt_id: z.string().uuid().nullable().optional(),
+  owner_reply: z.string().nullable().optional(),
+  owner_replied_at: z.string().nullable().optional(),
+  created_at: z.string(),
 });
 export type BusinessIndication = z.infer<typeof BusinessIndicationSchema>;
+
+export const IndicationsSummarySchema = z.object({
+  total: z.number().int().nonnegative(),
+  verified_count: z.number().int().nonnegative(),
+  rating_avg: z.number().min(0).max(5),
+  breakdown: z.object({
+    "5": z.number().int().nonnegative(),
+    "4": z.number().int().nonnegative(),
+    "3": z.number().int().nonnegative(),
+    "2": z.number().int().nonnegative(),
+    "1": z.number().int().nonnegative(),
+  }),
+  top_tags: z.array(
+    z.object({
+      tag: z.string(),
+      count: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export type IndicationsSummary = z.infer<typeof IndicationsSummarySchema>;
 
 export const CreateBusinessIndicationRequestSchema = z.object({
   author_name: z
@@ -186,10 +267,21 @@ export const CreateBusinessIndicationRequestSchema = z.object({
   author_neighborhood: z.string().trim().max(80).nullable().optional(),
   rating: z.number().int().min(1).max(5).default(5),
   comment: z.string().trim().max(240).nullable().optional(),
+  tags: z.array(z.string().trim().min(2).max(40)).max(5).optional().default([]),
+  receipt_code: z.string().trim().max(32).nullable().optional(),
 });
 export type CreateBusinessIndicationRequest = z.infer<
   typeof CreateBusinessIndicationRequestSchema
 >;
+
+export const ReplyIndicationRequestSchema = z.object({
+  owner_reply: z
+    .string()
+    .trim()
+    .min(2, "Escreva uma resposta de pelo menos 2 caracteres.")
+    .max(300),
+});
+export type ReplyIndicationRequest = z.infer<typeof ReplyIndicationRequestSchema>;
 
 export const ReportReasonSchema = z.enum([
   "fake_review",

@@ -2,16 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type {
-  BookingRecord,
-  FeaturedTier,
-  PaymentHandoff,
-  PaymentMethodPreference,
-  Professional,
-  ServiceItem,
-  ServiceMode,
-  StorefrontThemePreset,
-  TimeSlot,
+import {
+  REVIEW_PRAISE_TAGS,
+  type BookingRecord,
+  type BusinessIndication,
+  type FeaturedTier,
+  type IndicationsSummary,
+  type PaymentHandoff,
+  type PaymentMethodPreference,
+  type Professional,
+  type ServiceItem,
+  type ServiceMode,
+  type StorefrontThemePreset,
+  type TimeSlot,
 } from "@flowsync/shared-types";
 import {
   IconBriefcase,
@@ -238,9 +241,12 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const [indPhone, setIndPhone] = useState("");
   const [indNeighborhood, setIndNeighborhood] = useState("");
   const [indStars, setIndStars] = useState(5);
+  const [indTags, setIndTags] = useState<string[]>(["Pontual"]);
   const [indComment, setIndComment] = useState("");
   const [indSending, setIndSending] = useState(false);
   const [indMsg, setIndMsg] = useState<string | null>(null);
+  const [publicIndications, setPublicIndications] = useState<BusinessIndication[]>([]);
+  const [indSummary, setIndSummary] = useState<IndicationsSummary | null>(null);
 
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [quoteNeighborhood, setQuoteNeighborhood] = useState("");
@@ -258,6 +264,22 @@ export function BookingAppShell(props: BookingAppShellProps) {
     Boolean(whatsappDigits) &&
     (props.serviceMode === "quote" || props.serviceMode === "both");
 
+  useEffect(() => {
+    let cancelled = false;
+    platformApi
+      .listBusinessIndications(props.slug, 15)
+      .then((res) => {
+        if (!cancelled) {
+          setPublicIndications(res.indications);
+          setIndSummary(res.summary);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [props.slug]);
+
   async function handleSubmitStorefrontIndication(e: React.FormEvent) {
     e.preventDefault();
     if (!indName.trim() || !indPhone.trim()) return;
@@ -269,11 +291,19 @@ export function BookingAppShell(props: BookingAppShellProps) {
         author_phone: indPhone.trim(),
         author_neighborhood: indNeighborhood.trim() || null,
         rating: indStars,
+        tags: indTags,
         comment: indComment.trim() || null,
       });
       setIndCount(res.indications_count);
       setIndRatingAvg(res.rating_avg);
       setIndHighlightQuote(res.highlight_quote);
+      platformApi
+        .listBusinessIndications(props.slug, 15)
+        .then((fresh) => {
+          setPublicIndications(fresh.indications);
+          setIndSummary(fresh.summary);
+        })
+        .catch(() => {});
       setIndMsg("Indicação verificada! Obrigado por recomendar.");
       setTimeout(() => {
         setShowIndicateModal(false);
@@ -281,6 +311,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
         setIndPhone("");
         setIndNeighborhood("");
         setIndStars(5);
+        setIndTags(["Pontual"]);
         setIndComment("");
         setIndMsg(null);
       }, 1100);
@@ -962,6 +993,41 @@ export function BookingAppShell(props: BookingAppShellProps) {
                           </button>
                         ))}
                       </div>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                        {REVIEW_PRAISE_TAGS.map((tag) => {
+                          const active = indTags.includes(tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() =>
+                                setIndTags((prev) =>
+                                  prev.includes(tag)
+                                    ? prev.filter((t) => t !== tag)
+                                    : [...prev, tag].slice(0, 5),
+                                )
+                              }
+                              style={{
+                                padding: "5px 9px",
+                                borderRadius: "999px",
+                                border: active
+                                  ? "1.5px solid #22C55E"
+                                  : `1px solid ${palette.border}`,
+                                backgroundColor: active
+                                  ? "rgba(34, 197, 94, 0.14)"
+                                  : palette.surfaceAlt,
+                                color: active ? "#16A34A" : palette.inkMuted,
+                                fontSize: "11px",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {active ? "✓ " : ""}
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <input
                         type="text"
                         required
@@ -1451,6 +1517,228 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   </article>
                 ))}
               </div>
+            </section>
+
+            {/* Ratings, Star Breakdown & Verified Neighbor Reviews */}
+            <section
+              style={{
+                backgroundColor: palette.surface,
+                border: `1px solid ${palette.border}`,
+                borderRadius: "16px",
+                padding: "22px 20px",
+                display: "grid",
+                gap: "18px",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div>
+                  <h2 style={{ margin: "0 0 4px", fontSize: "18px", fontWeight: 700 }}>
+                    Avaliações &amp; Indicações de Vizinhos
+                  </h2>
+                  <p style={{ margin: 0, fontSize: "13px", color: palette.inkMuted }}>
+                    Notas reais de clientes — selo <strong>✓ Serviço Verificado</strong> para quem avaliou direto pelo recibo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowIndicateModal(true);
+                    setIndMsg(null);
+                  }}
+                  style={{
+                    padding: "9px 14px",
+                    borderRadius: "9px",
+                    border: "none",
+                    backgroundColor: "#22C55E",
+                    color: "#06120A",
+                    fontSize: "13px",
+                    fontWeight: 800,
+                    cursor: "pointer",
+                  }}
+                >
+                  ⭐ Avaliar e Indicar
+                </button>
+              </div>
+
+              {indSummary && indSummary.total > 0 ? (
+                <>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "minmax(120px, auto) minmax(0, 1fr)",
+                      gap: "20px",
+                      alignItems: "center",
+                    }}
+                  >
+                    <div style={{ textAlign: "center" }}>
+                      <div style={{ fontSize: "38px", fontWeight: 800, lineHeight: 1, color: "#EAB308" }}>
+                        {indSummary.rating_avg.toFixed(1)}
+                      </div>
+                      <div style={{ fontSize: "15px", color: "#EAB308", marginTop: "4px" }}>
+                        {"★".repeat(Math.round(indSummary.rating_avg))}
+                      </div>
+                      <div style={{ fontSize: "12px", color: palette.inkMuted, marginTop: "4px" }}>
+                        {indSummary.total} {indSummary.total === 1 ? "avaliação" : "avaliações"}
+                        {indSummary.verified_count > 0
+                          ? ` • ${indSummary.verified_count} verificada${indSummary.verified_count === 1 ? "" : "s"}`
+                          : ""}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "grid", gap: "5px" }}>
+                      {(["5", "4", "3", "2", "1"] as const).map((starKey) => {
+                        const count = indSummary.breakdown[starKey];
+                        const pct = indSummary.total > 0 ? Math.round((count / indSummary.total) * 100) : 0;
+                        return (
+                          <div key={starKey} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                            <span style={{ width: "26px", color: palette.inkMuted, fontWeight: 600 }}>{starKey}★</span>
+                            <div
+                              style={{
+                                flex: 1,
+                                height: "7px",
+                                borderRadius: "999px",
+                                backgroundColor: palette.surfaceAlt,
+                                overflow: "hidden",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${pct}%`,
+                                  height: "100%",
+                                  backgroundColor: "#EAB308",
+                                  borderRadius: "999px",
+                                }}
+                              />
+                            </div>
+                            <span style={{ width: "24px", textAlign: "right", color: palette.inkMuted }}>
+                              {count}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {indSummary.top_tags.length > 0 ? (
+                    <div style={{ display: "flex", gap: "7px", flexWrap: "wrap" }}>
+                      {indSummary.top_tags.map((item) => (
+                        <span
+                          key={item.tag}
+                          style={{
+                            fontSize: "12px",
+                            fontWeight: 700,
+                            padding: "5px 10px",
+                            borderRadius: "999px",
+                            backgroundColor: "rgba(34, 197, 94, 0.12)",
+                            color: "#16A34A",
+                          }}
+                        >
+                          ✓ {item.tag} ({item.count})
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div style={{ display: "grid", gap: "10px" }}>
+                    {publicIndications.map((rev) => (
+                      <article
+                        key={rev.id}
+                        style={{
+                          padding: "14px",
+                          borderRadius: "12px",
+                          backgroundColor: palette.surfaceAlt,
+                          border: `1px solid ${palette.border}`,
+                          display: "grid",
+                          gap: "8px",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <strong style={{ fontSize: "14px" }}>{rev.author_name}</strong>
+                            {rev.author_neighborhood ? (
+                              <span style={{ fontSize: "12px", color: palette.inkMuted }}>
+                                • {rev.author_neighborhood}
+                              </span>
+                            ) : null}
+                            {rev.verified_service ? (
+                              <span
+                                style={{
+                                  fontSize: "10px",
+                                  fontWeight: 800,
+                                  padding: "2px 7px",
+                                  borderRadius: "999px",
+                                  backgroundColor: "rgba(34, 197, 94, 0.16)",
+                                  color: "#16A34A",
+                                }}
+                              >
+                                ✓ SERVIÇO VERIFICADO
+                              </span>
+                            ) : null}
+                          </div>
+                          <span style={{ fontSize: "13px", color: "#EAB308", fontWeight: 700 }}>
+                            {"★".repeat(rev.rating)}
+                          </span>
+                        </div>
+
+                        {(rev.tags?.length ?? 0) > 0 ? (
+                          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                            {rev.tags.map((t) => (
+                              <span
+                                key={t}
+                                style={{
+                                  fontSize: "11px",
+                                  padding: "2px 8px",
+                                  borderRadius: "999px",
+                                  border: `1px solid ${palette.border}`,
+                                  color: palette.inkMuted,
+                                }}
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        {rev.comment ? (
+                          <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5, color: palette.ink }}>
+                            &ldquo;{rev.comment}&rdquo;
+                          </p>
+                        ) : null}
+
+                        {rev.owner_reply ? (
+                          <div
+                            style={{
+                              padding: "9px 12px",
+                              borderRadius: "8px",
+                              borderLeft: `3px solid ${palette.accent}`,
+                              backgroundColor: palette.surface,
+                              fontSize: "12px",
+                              color: palette.inkMuted,
+                            }}
+                          >
+                            <strong style={{ color: palette.ink }}>
+                              Resposta de {props.displayName}:
+                            </strong>{" "}
+                            {rev.owner_reply}
+                          </div>
+                        ) : null}
+                      </article>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p style={{ margin: 0, fontSize: "13px", color: palette.inkMuted }}>
+                  Ainda sem avaliações registradas. Já foi atendido por {props.displayName}? Seja o primeiro vizinho a avaliar!
+                </p>
+              )}
             </section>
           </div>
         ) : null}

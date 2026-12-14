@@ -11,9 +11,11 @@ import type {
   CreateCustomerRequest,
   CreateOrganizationRequest,
   CreateProfessionalRequest,
+  CreateServiceReceiptRequest,
   CreateServiceRequest,
   Customer,
   FiscalInvoice,
+  IndicationsSummary,
   InviteMemberRequest,
   IssueInvoiceRequest,
   LoginRequest,
@@ -25,7 +27,9 @@ import type {
   PaymentHandoff,
   Professional,
   RegisterRequest,
+  ReplyIndicationRequest,
   ServiceItem,
+  ServiceReceipt,
   TimeSlot,
   UpdateBusinessProfileRequest,
   UpdateFiscalProfileRequest,
@@ -144,9 +148,66 @@ export const platformApi = {
     });
   },
 
-  listBusinessIndications(slug: string, limit = 10) {
-    return apiRequest<{ indications: BusinessIndication[] }>(
+  listBusinessIndications(slug: string, limit = 20) {
+    return apiRequest<{
+      indications: BusinessIndication[];
+      summary: IndicationsSummary;
+    }>(
       `/api/v1/public/businesses/${encodeURIComponent(slug)}/indications?limit=${limit}`,
+    );
+  },
+
+  getPublicReceipt(code: string) {
+    return apiRequest<{
+      receipt: ServiceReceipt;
+      business: {
+        slug: string;
+        display_name: string;
+        business_category: string;
+        phone: string | null;
+        neighborhood: string | null;
+        city: string | null;
+        state: string | null;
+        logo_url: string | null;
+        brand_primary: string;
+      };
+    }>(`/api/v1/public/receipts/${encodeURIComponent(code)}`);
+  },
+
+  listOrganizationIndications(token: string, orgId: string, limit = 50) {
+    return apiRequest<{
+      indications: BusinessIndication[];
+      summary: IndicationsSummary;
+    }>(`/api/v1/organizations/${orgId}/indications?limit=${limit}`, { token });
+  },
+
+  replyToIndication(
+    token: string,
+    orgId: string,
+    indicationId: string,
+    input: ReplyIndicationRequest,
+  ) {
+    return apiRequest<{ indication: BusinessIndication }>(
+      `/api/v1/organizations/${orgId}/indications/${indicationId}/reply`,
+      { method: "POST", token, body: input },
+    );
+  },
+
+  listReceipts(token: string, orgId: string, limit = 30) {
+    return apiRequest<{ receipts: ServiceReceipt[] }>(
+      `/api/v1/organizations/${orgId}/receipts?limit=${limit}`,
+      { token },
+    );
+  },
+
+  createReceipt(
+    token: string,
+    orgId: string,
+    input: CreateServiceReceiptRequest,
+  ) {
+    return apiRequest<{ receipt: ServiceReceipt }>(
+      `/api/v1/organizations/${orgId}/receipts`,
+      { method: "POST", token, body: input },
     );
   },
 
