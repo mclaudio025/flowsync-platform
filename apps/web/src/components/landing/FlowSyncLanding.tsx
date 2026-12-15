@@ -3,182 +3,169 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  IconArrowRight,
-  IconCalendar,
-  IconCheck,
-  IconGlobe,
-  IconPaw,
-  IconScissors,
-  IconShield,
-  IconSmartphone,
-  IconSparkles,
-  IconZap,
-} from "@/components/icons";
-import "@/components/landing/landing.css";
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  MapPin,
+  ReceiptText,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
+import "@/components/landing/landing.css";
 
-interface VerticalScenario {
+interface PreviewScenario {
   id: string;
-  label: string;
-  demoHref: string;
+  categorySlug: string;
+  shortLabel: string;
   businessName: string;
-  domain: string;
-  accent: string;
-  customerAction: string;
+  neighborhood: string;
+  pinLeft: string;
+  pinTop: string;
+  pinColor: string;
+  rating: string;
+  indications: number;
+  verifiedReceiptCode: string;
   serviceName: string;
-  specialist: string;
-  slot: string;
   price: string;
-  highlightTag: string;
+  signal: string;
+  demoHref: string;
+  ctaLabel: string;
+  lgpdRadius: boolean;
 }
 
-const VERTICALS: readonly VerticalScenario[] = [
+const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
   {
     id: "eletronica",
-    label: "Eletrônica & Técnicos",
-    demoHref: "/profissionais?categoria=eletronica",
+    categorySlug: "eletronica",
+    shortLabel: "Eletrônica",
     businessName: "Eletrônica Central",
-    domain: "flowsyncapps.com.br/p/eletronica-central",
-    accent: "#0EA5E9",
-    customerAction:
-      "Morador abre o mapa do bairro, vê fotos reais da bancada, avaliações de vizinhos e envia pré-orçamento (TV Samsung 50'' + bairro) direto no WhatsApp.",
-    serviceName: "Diagnóstico & Reparo de TV / Celular",
-    specialist: "Atende Aldeota e região • Retirada opcional",
-    slot: "Orçamento no WhatsApp",
-    price: "Orçamento grátis",
-    highlightTag: "Lead qualificado no WhatsApp + Fotos da oficina",
-  },
-  {
-    id: "pedreiro",
-    label: "Pedreiro & Reformas",
-    demoHref: "/profissionais?categoria=pedreiro",
-    businessName: "José Pedreiro & Reformas",
-    domain: "flowsyncapps.com.br/p/jose-reformas",
-    accent: "#EA580C",
-    customerAction:
-      "Cliente vê fotos reais de pisos e reformas no mapa do bairro (sem expor a rua residencial do pedreiro) e chama direto no WhatsApp sem pagar moeda por lead.",
-    serviceName: "Reformas, Pisos e Porcelanato",
-    specialist: "Raio aproximado no bairro • Sem comissão",
-    slot: "Disponível esta semana",
-    price: "Visita técnica sob consulta",
-    highlightTag: "Zero moeda por orçamento + Privacidade LGPD",
+    neighborhood: "Aldeota · 600 m",
+    pinLeft: "28%",
+    pinTop: "36%",
+    pinColor: "#0284C7",
+    rating: "4.9",
+    indications: 18,
+    verifiedReceiptCode: "REC-4821",
+    serviceName: "Diagnóstico e reparo de TV",
+    price: "Orçamento no WhatsApp",
+    signal: "Fotos reais da bancada · Zero comissão",
+    demoHref: "/profissionais?categoria=eletronica",
+    ctaLabel: "Ver no mapa",
+    lgpdRadius: false,
   },
   {
     id: "diarista",
-    label: "Diarista & Domicílio",
+    categorySlug: "diarista",
+    shortLabel: "Diarista",
+    businessName: "Maria Lima · Limpeza",
+    neighborhood: "Meireles · Raio 650 m",
+    pinLeft: "66%",
+    pinTop: "38%",
+    pinColor: "#0D9488",
+    rating: "5.0",
+    indications: 24,
+    verifiedReceiptCode: "REC-5104",
+    serviceName: "Faxina residencial completa",
+    price: "R$ 160,00",
+    signal: "Rua protegida (LGPD) · Avaliada por vizinhas",
     demoHref: "/profissionais?categoria=diarista",
-    businessName: "Maria Lima • Limpeza & Organização",
-    domain: "flowsyncapps.com.br/p/maria-diarista",
-    accent: "#14B8A6",
-    customerAction:
-      "Vizinha do condomínio encontra Maria no mapa (apenas raio do bairro, nunca a rua dela), vê indicações verificadas de outras moradoras e chama no WhatsApp.",
-    serviceName: "Faxina Residencial / Organização",
-    specialist: "Atende 4 bairros • Indicada por vizinhas",
-    slot: "Disponível esta semana",
-    price: "A partir de R$ 150",
-    highlightTag: "Rua protegida (LGPD) + Indicações verificadas",
+    ctaLabel: "Ver no mapa",
+    lgpdRadius: true,
+  },
+  {
+    id: "pedreiro",
+    categorySlug: "pedreiro",
+    shortLabel: "Pedreiro",
+    businessName: "José Reformas e Pisos",
+    neighborhood: "Cocó · Raio 650 m",
+    pinLeft: "42%",
+    pinTop: "70%",
+    pinColor: "#C2410C",
+    rating: "4.8",
+    indications: 15,
+    verifiedReceiptCode: "REC-3912",
+    serviceName: "Assentamento de porcelanato",
+    price: "Visita sob consulta",
+    signal: "Recibo digital + selo Serviço Verificado",
+    demoHref: "/profissionais?categoria=pedreiro",
+    ctaLabel: "Ver no mapa",
+    lgpdRadius: true,
   },
   {
     id: "barbearia",
-    label: "Barbearia",
-    demoHref: "/demo",
+    categorySlug: "barbearia",
+    shortLabel: "Barbearia",
     businessName: "BarberFlow Studio",
-    domain: "flowsyncapps.com.br/p/barberflow",
-    accent: "#D99B38",
-    customerAction:
-      "Cliente instala o app próprio da barbearia (100% blindado sem mostrar concorrentes), escolhe Corte + Barba e garante o horário em 1 minuto.",
-    serviceName: "Corte + Barba Premium",
-    specialist: "Rafael Costa • Cadeira 01",
-    slot: "Hoje • 18:00",
+    neighborhood: "Dionísio Torres · 1,1 km",
+    pinLeft: "76%",
+    pinTop: "68%",
+    pinColor: "#B45309",
+    rating: "4.9",
+    indications: 31,
+    verifiedReceiptCode: "REC-6049",
+    serviceName: "Corte masculino + barba",
     price: "R$ 85,00",
-    highlightTag: "App Próprio Blindado + Agenda Online",
-  },
-  {
-    id: "petshop",
-    label: "Pet Shop",
-    demoHref: "/demo/petshop",
-    businessName: "PetCare Banho & Tosa",
-    domain: "flowsyncapps.com.br/p/petcare",
-    accent: "#15A6A0",
-    customerAction:
-      "Tutora agenda Banho + Tosa Higiênica para o Thor (Shih-tzu, Porte P, alergia a perfume) direto pelo app do pet shop sem fila no WhatsApp.",
-    serviceName: "Banho + Tosa Higiênica (Porte P)",
-    specialist: "Pet: Thor • Alergia a perfume",
-    slot: "Sábado • 10:00",
-    price: "R$ 95,00",
-    highlightTag: "Ficha do Pet + App Próprio Blindado",
-  },
-  {
-    id: "cabeleireiro",
-    label: "Salão & Manicure",
-    demoHref: "/demo/cabeleireiro",
-    businessName: "Salão Adelaide Studio",
-    domain: "flowsyncapps.com.br/p/adelaide",
-    accent: "#D95D89",
-    customerAction:
-      "Cliente agenda Corte + Escova em 1 minuto pelo celular, vê fotos dos trabalhos e pode remarcar sozinha sem ocupar o WhatsApp do salão.",
-    serviceName: "Corte Feminino + Escova",
-    specialist: "Adelaide Nogueira",
-    slot: "Amanhã • 15:00",
-    price: "R$ 110,00",
-    highlightTag: "App Próprio + Zero Concorrentes",
+    signal: "App próprio instalável · Zero concorrentes",
+    demoHref: "/demo",
+    ctaLabel: "Abrir app demo",
+    lgpdRadius: false,
   },
 ];
 
 const PLANS = [
   {
-    name: "Cadastro Grátis no Mapa",
+    name: "Grátis no Mapa",
     price: "R$ 0",
     period: "/mês",
-    subline: "Sem cartão de crédito • Pronto em 1 minuto pelo celular",
-    badge: "Comece grátis hoje",
-    highlight: false,
+    note: "Sem cartão · Pronto em 1 minuto",
     description:
-      "Entre de graça no Mapa 3D do seu bairro com fotos reais, receba orçamentos no WhatsApp e acumule indicações dos seus clientes.",
+      "Entre no mapa do seu bairro com fotos reais, receba orçamentos no WhatsApp e acumule indicações verificadas.",
     features: [
-      "Perfil público no Mapa 3D com foto de rosto/fachada e até 3 fotos",
-      "Pré-orçamento qualificado direto no seu WhatsApp (zero comissão)",
-      "Indicações com nota (1 a 5 estrelas) e tags de elogio dos vizinhos",
-      "Modo domicílio LGPD: oculta sua rua exata e mostra só raio de 650m",
-      "Pronto para ser encontrado no Google e Meta Muse",
+      "Perfil público no Mapa 3D com até 3 fotos de trabalho",
+      "Pré-orçamento qualificado direto no WhatsApp",
+      "Avaliações de vizinhos de 1 a 5 estrelas com tags",
+      "Modo domicílio LGPD com raio aproximado de 650 m",
+      "Estruturado para busca no Google e Meta Muse",
     ],
-    cta: "Cadastrar Grátis no Mapa",
+    cta: "Criar perfil grátis",
+    featured: false,
   },
   {
     name: "Destaque + Recibo Digital",
     price: "R$ 29,90",
     period: "/mês",
-    subline: "Autônomo individual: R$ 19,90/mês • Pix mensal sem cartão preso",
-    badge: "Mais escolhido para crescer",
-    highlight: true,
+    note: "Autônomo individual: R$ 19,90/mês · Pix mensal",
     description:
-      "Fique sempre visível no topo do bairro e envie Recibos Digitais no WhatsApp que geram avaliações ✓ Serviço Verificado para você.",
+      "Fique sempre visível no topo do bairro e envie recibos digitais que convertem cada serviço em avaliação verificada.",
     features: [
-      "Selo transparente DESTAQUE • PATROCINADO no topo do bairro (3–5 vagas)",
-      "Recibo Digital em 1 clique no WhatsApp (PDF/link com código único)",
-      "Cada recibo gera convite de avaliação com selo ✓ Serviço Verificado",
-      "Direito de resposta nas avaliações + painel de cliques no WhatsApp",
-      "Pagamento via Pix mensal, pausa fácil quando lotar e 7 dias (art. 49 CDC)",
+      "Espaço transparente Patrocinado no topo do bairro",
+      "Recibo digital em 1 clique no WhatsApp com código único",
+      "Convite automático de avaliação com selo Serviço Verificado",
+      "Direito de resposta nas avaliações e cliques no WhatsApp",
+      "Sem fidelidade, pausa quando lotar e 7 dias de garantia",
     ],
     cta: "Ativar Destaque + Recibo",
+    featured: true,
   },
   {
-    name: "Pro Completo (Agenda + Recibo + App)",
+    name: "Pro Completo",
     price: "R$ 59,90",
     period: "/mês",
-    subline: "Para barbearias, pet shops, salões e equipes • Sem fidelidade",
-    badge: "Agenda + Recibo + NFS-e futura",
-    highlight: false,
+    note: "Barbearias, pet shops, salões e equipes",
     description:
-      "Tudo do Destaque + seu próprio aplicativo PWA blindado (sem concorrentes), agenda multi-profissional, recibos e NFS-e quando liberada.",
+      "Tudo do Destaque mais seu aplicativo próprio instalável, agenda multi-profissional, recibos e NFS-e quando liberada.",
     features: [
-      "App PWA próprio 100% blindado (zero fuga de clientes pro mapa)",
-      "Agenda online multi-profissional + Resumo de caixa e comissões",
-      "Recibos Digitais ilimitados com loop de avaliações ✓ Serviço Verificado",
-      "Cancelamento/remarcação pelo cliente + Sinal via Pix + Ficha do Pet",
-      "Nota Fiscal (NFS-e) inclusa sem custo extra quando liberada na Fase 2",
+      "App PWA próprio blindado, sem mostrar concorrentes",
+      "Agenda online multi-profissional e resumo de caixa",
+      "Recibos digitais ilimitados com avaliações verificadas",
+      "Remarcação pelo cliente, sinal via Pix e ficha do pet",
+      "Emissão de NFS-e inclusa na Fase 2 sem custo extra",
     ],
-    cta: "Criar Meu App Completo",
+    cta: "Criar app completo",
+    featured: false,
   },
 ];
 
@@ -187,44 +174,20 @@ export function FlowSyncLanding({
 }: {
   supportWhatsapp?: string;
 } = {}) {
-  const [selectedId, setSelectedId] = useState<string>(VERTICALS[0]!.id);
+  const [selectedId, setSelectedId] = useState<string>(PREVIEW_SCENARIOS[0]!.id);
   const active =
-    VERTICALS.find((v) => v.id === selectedId) ?? VERTICALS[0]!;
+    PREVIEW_SCENARIOS.find((item) => item.id === selectedId) ??
+    PREVIEW_SCENARIOS[0]!;
 
   return (
     <div className="fs-landing">
-      {/* Focused Top Navigation (1 clear conversion goal) */}
+      {/* Top Navigation */}
       <header className="fs-nav-bar">
         <div className="fs-nav-inner">
-          <Link
-            href="/"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "10px",
-              textDecoration: "none",
-              color: "#FFFFFF",
-            }}
-          >
-            <img
-              src="/icon.svg"
-              alt="FlowSyncApps"
-              width={32}
-              height={32}
-              style={{ borderRadius: "8px" }}
-            />
-            <span
-              className="fs-display"
-              style={{ fontSize: "18px", fontWeight: 800, color: "#FFFFFF" }}
-            >
-              FlowSyncApps
-            </span>
-          </Link>
+          <BrandMark href="/" size={28} />
 
-          <nav className="fs-nav-links" aria-label="Seções principais">
-            <Link href="/profissionais" style={{ color: "#4ADE80", fontWeight: 700 }}>
-              🗺️ Mapa de Profissionais
-            </Link>
+          <nav className="fs-nav-links" aria-label="Navegação principal">
+            <Link href="/profissionais">Mapa do bairro</Link>
             <a href="#como-funciona">Como funciona</a>
             <a href="#planos">Planos</a>
           </nav>
@@ -232,113 +195,76 @@ export function FlowSyncLanding({
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
             <Link
               href="/profissionais"
-              className="fs-nav-mobile-map"
-              style={{
-                backgroundColor: "#22C55E",
-                color: "#06120A",
-                textDecoration: "none",
-                fontSize: "12px",
-                fontWeight: 800,
-                padding: "8px 11px",
-                borderRadius: "9px",
-                whiteSpace: "nowrap",
-                alignItems: "center",
-                gap: "4px",
-              }}
+              className="fs-btn fs-btn-primary fs-nav-mobile-map"
+              style={{ padding: "8px 12px", fontSize: "13px", borderRadius: "8px" }}
             >
-              🗺️ Mapa
+              <MapPin size={15} strokeWidth={1.75} aria-hidden="true" />
+              Mapa
             </Link>
-            <Link
-              href="/admin"
-              style={{
-                color: "#E2E8F0",
-                textDecoration: "none",
-                fontSize: "13px",
-                fontWeight: 600,
-                padding: "8px 10px",
-                borderRadius: "8px",
-                border: "1px solid rgba(255,255,255,0.14)",
-                whiteSpace: "nowrap",
-              }}
-            >
+            <Link href="/admin" className="fs-btn fs-btn-quiet">
               Entrar
             </Link>
             <Link
               href="/admin"
-              className="fs-hero-cta fs-hero-cta-primary fs-nav-desktop-only"
-              style={{
-                padding: "9px 16px",
-                fontSize: "13px",
-                borderRadius: "10px",
-                whiteSpace: "nowrap",
-              }}
+              className="fs-btn fs-btn-primary fs-nav-desktop-only"
+              style={{ padding: "8px 14px", fontSize: "13px", borderRadius: "8px" }}
             >
-              Testar 7 Dias Grátis
+              Cadastrar negócio
             </Link>
           </div>
         </div>
       </header>
 
-      {/* HERO — Direct Financial Pain First + Meta Muse as Future-Proof Bonus */}
+      {/* HERO — Calm cartographic paper + real interactive neighborhood preview */}
       <section className="fs-hero">
         <div className="fs-container">
           <div className="fs-hero-grid">
-            {/* Left Copy & CTAs */}
+            {/* Left column: clear copy, 2 actions, quiet facts */}
             <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
               <h1
                 className="fs-display"
                 style={{
                   margin: 0,
-                  fontSize: "clamp(30px, 4.6vw, 52px)",
-                  fontWeight: 800,
+                  fontSize: "clamp(32px, 4.4vw, 50px)",
+                  fontWeight: 600,
                   lineHeight: 1.08,
-                  color: "#FFFFFF",
+                  color: "#161614",
                 }}
               >
-                Profissionais indicados no mapa do seu bairro. E um app próprio para quem tem agenda.
+                Profissionais indicados no mapa do seu bairro
               </h1>
 
               <p
                 style={{
                   margin: 0,
                   fontSize: "16px",
-                  lineHeight: 1.65,
-                  color: "#BAC4D6",
-                  maxWidth: "56ch",
+                  lineHeight: 1.6,
+                  color: "#5B584F",
+                  maxWidth: "48ch",
                 }}
               >
-                Feito para{" "}
-                <strong style={{ color: "#FFFFFF" }}>
-                  eletrônicas, pedreiros, diaristas, marceneiros, eletricistas, cabeleireiros, barbearias e pet shops
-                </strong>
-                . Seja encontrado no mapa com fotos reais, receba{" "}
-                <strong style={{ color: "#FFFFFF" }}>
-                  orçamentos qualificados direto no WhatsApp
-                </strong>{" "}
-                sem pagar comissão por lead — ou tenha seu{" "}
-                <strong style={{ color: "#FFFFFF" }}>app próprio blindado</strong>{" "}
-                para agendamentos no celular, Google e Meta Muse.
+                Encontre eletrônicas, pedreiros, diaristas, eletricistas,
+                barbearias e pet shops perto de você com fotos reais e avaliações
+                de vizinhos. Quem presta serviço entra grátis no mapa, envia
+                recibos digitais no WhatsApp e pode ter agenda em app próprio.
               </p>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", paddingTop: "4px" }}>
-                <Link
-                  href="/profissionais"
-                  className="fs-hero-cta"
-                  style={{
-                    backgroundColor: "#22C55E",
-                    color: "#06120A",
-                    border: "1px solid #4ADE80",
-                    boxShadow: "0 10px 28px rgba(34, 197, 94, 0.25)",
-                  }}
-                >
-                  🗺️ Abrir Mapa de Profissionais
+              <div
+                className="fs-hero-actions"
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: "12px",
+                  paddingTop: "4px",
+                }}
+              >
+                <Link href="/profissionais" className="fs-btn fs-btn-primary">
+                  <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
+                  Abrir mapa do bairro
                 </Link>
-                <Link href="/admin" className="fs-hero-cta fs-hero-cta-primary">
-                  Cadastrar Meu Negócio
-                  <IconArrowRight size={17} color="#FFFFFF" />
-                </Link>
-                <Link href={active.demoHref} className="fs-hero-cta fs-hero-cta-ghost">
-                  Testar App {active.label} ao Vivo
+                <Link href="/admin" className="fs-btn fs-btn-secondary">
+                  Cadastrar meu negócio
+                  <ArrowRight size={16} strokeWidth={1.65} aria-hidden="true" />
                 </Link>
               </div>
 
@@ -346,379 +272,541 @@ export function FlowSyncLanding({
                 style={{
                   display: "flex",
                   flexWrap: "wrap",
-                  gap: "18px",
+                  alignItems: "center",
+                  gap: "8px 16px",
                   fontSize: "13px",
-                  color: "#94A3B8",
+                  color: "#858075",
+                  paddingTop: "4px",
                 }}
               >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <IconCheck size={15} color="#5EEAD4" />
-                  Pronto em 1 minuto pelo celular
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <IconCheck size={15} color="#5EEAD4" />
-                  Ativação assistida no WhatsApp
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                  <IconCheck size={15} color="#5EEAD4" />
-                  Zero comissão por agendamento
-                </span>
+                <span>Cadastro grátis no mapa</span>
+                <span aria-hidden="true">·</span>
+                <span>Zero comissão por orçamento</span>
+                <span aria-hidden="true">·</span>
+                <span>Recibo com avaliação verificada</span>
               </div>
+            </div>
 
-              {/* Focused 4-Vertical Selector (Barbearia & Pet Shop first) */}
-              <div style={{ paddingTop: "6px" }}>
-                <div
-                  style={{
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    color: "#8E99AD",
-                    marginBottom: "10px",
-                  }}
-                >
-                  Escolha seu segmento e veja como o app funciona na prática:
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  {VERTICALS.map((v) => (
+            {/* Right column: Tactile Cartographic Map + Verified Receipt preview */}
+            <div className="fs-map-stage" aria-live="polite">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "8px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div className="fs-seg-bar" role="tablist" aria-label="Exemplos no mapa">
+                  {PREVIEW_SCENARIOS.map((item) => (
                     <button
-                      key={v.id}
+                      key={item.id}
                       type="button"
-                      className="fs-pill"
-                      data-active={active.id === v.id}
-                      onClick={() => setSelectedId(v.id)}
+                      role="tab"
+                      aria-selected={active.id === item.id}
+                      data-active={active.id === item.id}
+                      onClick={() => setSelectedId(item.id)}
+                      className="fs-seg-btn"
                     >
-                      {v.id === "petshop" ? (
-                        <IconPaw
-                          size={14}
-                          color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
-                        />
-                      ) : (
-                        <IconScissors
-                          size={14}
-                          color={active.id === v.id ? "#0B0D12" : "#94A3B8"}
-                        />
-                      )}
-                      {v.label}
+                      <CategoryIcon
+                        slug={item.categorySlug}
+                        size={14}
+                        strokeWidth={1.7}
+                      />
+                      {item.shortLabel}
                     </button>
                   ))}
                 </div>
-              </div>
-            </div>
 
-            {/* Right Interactive Live Booking + WhatsApp Stage */}
-            <div className="fs-stage" aria-live="polite">
-              <div
-                style={{
-                  backgroundColor: "#1A1E2B",
-                  border: "1px solid rgba(255,255,255,0.08)",
-                  borderRadius: "14px",
-                  padding: "16px",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: "8px",
-                  }}
+                <span
+                  className="fs-mono"
+                  style={{ fontSize: "11px", color: "#858075" }}
                 >
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "7px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#E2E8F0",
-                    }}
-                  >
-                    <IconSmartphone size={15} color="#5EEAD4" />
-                    Experiência do seu cliente ({active.label})
-                  </span>
-                  <span style={{ fontSize: "11px", color: "#5EEAD4", fontWeight: 600 }}>
-                    Sem esperar no Zap
-                  </span>
-                </div>
-                <p
-                  style={{
-                    margin: 0,
-                    fontSize: "14px",
-                    lineHeight: 1.55,
-                    color: "#F1F5F9",
-                  }}
-                >
-                  {active.customerAction}
-                </p>
+                  -3.7319, -38.5267
+                </span>
               </div>
 
-              <div className="fs-bridge-connector">
-                <IconZap size={15} color="#5EEAD4" />
-                <span>{active.highlightTag}</span>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: "#0D0F16",
-                  border: `1px solid ${active.accent}`,
-                  borderRadius: "16px",
-                  padding: "18px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "14px",
-                }}
-              >
-                <div
+              {/* Cartographic Map Surface */}
+              <div className="fs-map-canvas">
+                <svg
+                  viewBox="0 0 520 224"
+                  preserveAspectRatio="xMidYMid slice"
+                  aria-hidden="true"
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "10px",
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: "16px", color: "#FFFFFF" }}>
-                      {active.businessName}
-                    </div>
-                    <div style={{ fontSize: "12px", color: "#94A3B8" }}>
-                      https://{active.domain}
-                    </div>
-                  </div>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px",
-                      padding: "5px 10px",
-                      borderRadius: "999px",
-                      backgroundColor: "rgba(22, 134, 91, 0.2)",
-                      color: "#4ADE80",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                    }}
-                  >
-                    <IconCheck size={13} color="#4ADE80" />
-                    Confirmado
-                  </span>
-                </div>
+                  {/* City blocks in warm stone */}
+                  <rect width="520" height="224" fill="#F2EFE7" />
+                  <rect x="24" y="18" width="96" height="54" rx="4" fill="#E8E4D8" />
+                  <rect x="136" y="18" width="114" height="54" rx="4" fill="#E8E4D8" />
+                  <rect x="268" y="18" width="108" height="46" rx="4" fill="#E2E8DF" />
+                  <rect x="394" y="18" width="102" height="54" rx="4" fill="#E8E4D8" />
+                  <rect x="24" y="92" width="84" height="62" rx="4" fill="#E8E4D8" />
+                  <rect x="128" y="92" width="122" height="48" rx="4" fill="#E8E4D8" />
+                  <rect x="268" y="84" width="110" height="64" rx="4" fill="#E8E4D8" />
+                  <rect x="394" y="92" width="102" height="58" rx="4" fill="#E8E4D8" />
+                  <rect x="24" y="172" width="112" height="36" rx="4" fill="#E8E4D8" />
+                  <rect x="156" y="158" width="94" height="50" rx="4" fill="#E2E8DF" />
+                  <rect x="268" y="166" width="110" height="42" rx="4" fill="#E8E4D8" />
+                  <rect x="394" y="166" width="102" height="42" rx="4" fill="#E8E4D8" />
 
-                <div
-                  style={{
-                    backgroundColor: "#161A26",
-                    borderRadius: "12px",
-                    padding: "14px",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "12px",
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: "14px", color: "#F8FAFC" }}>
-                      {active.serviceName}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "12px",
-                        color: "#94A3B8",
-                        marginTop: "3px",
-                        fontVariantNumeric: "tabular-nums",
-                      }}
+                  {/* Main avenues & side streets */}
+                  <path
+                    d="M0 82 L520 82 M0 160 L520 160 M118 0 L118 224 M258 0 L258 224 M384 0 L384 224"
+                    stroke="#FFFFFF"
+                    strokeWidth="6"
+                  />
+                  <path
+                    d="M0 82 L520 82 M258 0 L258 224"
+                    stroke="#DCD7CA"
+                    strokeWidth="1"
+                  />
+
+                  {/* LGPD 650m approximate radius circle for home-service pros */}
+                  {active.lgpdRadius && (
+                    <circle
+                      cx={active.id === "diarista" ? "343" : "218"}
+                      cy={active.id === "diarista" ? "85" : "156"}
+                      r="54"
+                      fill="rgba(21, 127, 86, 0.10)"
+                      stroke="#157F56"
+                      strokeWidth="1.25"
+                      strokeDasharray="4 4"
+                    />
+                  )}
+                </svg>
+
+                {PREVIEW_SCENARIOS.map((pin) => {
+                  const isCurrent = pin.id === active.id;
+                  return (
+                    <button
+                      key={pin.id}
+                      type="button"
+                      data-active={isCurrent}
+                      onClick={() => setSelectedId(pin.id)}
+                      className="fs-map-pin-btn"
+                      style={{ left: pin.pinLeft, top: pin.pinTop }}
                     >
-                      {active.specialist} • {active.slot}
-                    </div>
-                  </div>
-                  <strong
-                    style={{
-                      fontSize: "17px",
-                      color: active.accent,
-                      fontVariantNumeric: "tabular-nums",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {active.price}
-                  </strong>
-                </div>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: "22px",
+                          height: "22px",
+                          borderRadius: "999px",
+                          backgroundColor: pin.pinColor,
+                          color: "#FFFFFF",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <CategoryIcon slug={pin.categorySlug} size={12} strokeWidth={1.9} />
+                      </span>
+                      <span>{pin.shortLabel}</span>
+                    </button>
+                  );
+                })}
 
                 <div
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
+                    position: "absolute",
+                    left: "12px",
+                    bottom: "12px",
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    backgroundColor: "rgba(255, 255, 255, 0.94)",
+                    border: "1px solid #E4E1D8",
+                    fontSize: "11px",
+                    color: "#5B584F",
+                    display: "inline-flex",
                     alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "8px",
-                    fontSize: "12px",
-                    color: "#94A3B8",
+                    gap: "6px",
                   }}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#CBD5E1" }}>
-                    <IconSparkles size={14} color="#5EEAD4" />
-                    Pronto para Google e Meta Muse
-                  </span>
-                  <Link
-                    href={active.demoHref}
+                  <span
+                    aria-hidden="true"
                     style={{
-                      color: active.accent,
-                      fontWeight: 700,
-                      textDecoration: "none",
+                      width: "7px",
+                      height: "7px",
+                      borderRadius: "999px",
+                      backgroundColor: "#157F56",
                     }}
-                  >
-                    Testar App ao Vivo →
-                  </Link>
+                  />
+                  Mapa 3D vetorial aberto · Sem taxa por clique
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* BEFORE VS AFTER — Concrete Pain for Barbershops & Pet Shops */}
-      <section
-        id="porque-proprio"
-        className="fs-section"
-        style={{ backgroundColor: "#FFFFFF" }}
-      >
-        <div className="fs-container">
-          <div style={{ maxWidth: "700px", marginBottom: "40px" }}>
-            <h2
-              className="fs-display"
-              style={{
-                margin: "0 0 12px",
-                fontSize: "clamp(26px, 3.6vw, 38px)",
-                fontWeight: 800,
-                color: "#111827",
-                lineHeight: 1.15,
-              }}
-            >
-              Chega de perder cliente no WhatsApp ou pagar caro em app que mostra seu concorrente.
-            </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
-              Em aplicativos de marketplace, você paga mensalidade alta e seu cliente
-              vê a barbearia ou pet shop da esquina logo abaixo. No FlowSyncApps, o
-              aplicativo instalado no celular do cliente é <strong>100% seu</strong>.
-            </p>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-              gap: "20px",
-            }}
-          >
-            <div className="fs-compare-card" data-tone="before">
-              <div style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C", marginBottom: "12px" }}>
-                Sem aplicativo próprio hoje
-              </div>
-              <h3 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700, color: "#111827" }}>
-                Furos na sexta/sábado e 1h por dia respondendo WhatsApp
-              </h3>
-              <ul style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "14px", color: "#4B5563", lineHeight: 1.55 }}>
-                <li>Cliente manda &ldquo;tem horário hoje?&rdquo; às 22h, ninguém responde e ele marca em outro lugar.</li>
-                <li>Até 20% de faltas (no-show) no fim de semana por falta de lembrete e sinal via Pix.</li>
-                <li>Planilha manual toda sexta para fechar caixa e calcular comissão de cada profissional.</li>
-                <li>No Pet Shop, falta saber o porte e alergias do pet antes de encaixar no banho &amp; tosa.</li>
-              </ul>
-            </div>
-
-            <div className="fs-compare-card" data-tone="after">
-              <div style={{ fontSize: "13px", fontWeight: 700, color: "#0F766E", marginBottom: "12px" }}>
-                Com o seu App FlowSyncApps
-              </div>
-              <h3 style={{ margin: "0 0 14px", fontSize: "20px", fontWeight: 700, color: "#111827" }}>
-                App instalado no celular do cliente + caixa e comissões no automático
-              </h3>
-              <ul style={{ margin: 0, paddingLeft: "18px", display: "flex", flexDirection: "column", gap: "10px", fontSize: "14px", color: "#1F2937", lineHeight: 1.55 }}>
-                <li><strong>App próprio instalável (PWA):</strong> seu logo na tela inicial do cliente, sem concorrentes.</li>
-                <li><strong>Lembrete automático no WhatsApp + Sinal via Pix:</strong> reduz faltas drasticamente.</li>
-                <li><strong>Remarcação em 2 toques pelo cliente:</strong> libera a vaga automaticamente na sua agenda.</li>
-                <li><strong>Resumo de caixa e comissões + Ficha do Pet:</strong> aposenta a planilha de vez.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* HOW IT WORKS IN 3 SIMPLE STEPS */}
-      <section
-        id="como-funciona"
-        className="fs-section"
-        style={{ backgroundColor: "#F7F9FC", borderTop: "1px solid #E4E8F0" }}
-      >
-        <div className="fs-container">
-          <div style={{ maxWidth: "680px", marginBottom: "36px" }}>
-            <h2
-              className="fs-display"
-              style={{
-                margin: "0 0 12px",
-                fontSize: "clamp(26px, 3.6vw, 38px)",
-                fontWeight: 800,
-                color: "#111827",
-                lineHeight: 1.15,
-              }}
-            >
-              No ar em 1 minuto — e com suporte humano no WhatsApp no Dia 0.
-            </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
-              Sem sistemas complicados. Você cria tudo sozinho pelo celular e, se
-              quiser ajuda para cadastrar seus serviços ou ativar no Google Mapas,
-              nossa equipe te atende no WhatsApp.
-            </p>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-              gap: "18px",
-            }}
-          >
-            {[
-              {
-                Icon: IconSmartphone,
-                step: "1. Crie em 1 minuto",
-                desc: "Escolha Barbearia, Pet Shop ou Salão, digite seu nome e o app já nasce com 3 serviços prontos para editar e sua cor de marca.",
-              },
-              {
-                Icon: IconCalendar,
-                step: "2. Compartilhe no WhatsApp e Instagram",
-                desc: "Mande seu link para os clientes fixos. Eles instalam seu app no Android ou iPhone e agendam sem precisar criar senha.",
-              },
-              {
-                Icon: IconGlobe,
-                step: "3. Receba agendamentos 24h (+ Meta Muse)",
-                desc: "Cada reserva cai na agenda visual, calcula comissões automaticamente, dispara aviso no WhatsApp e já fica estruturada para o Google e o Meta Muse.",
-              },
-            ].map(({ Icon, step, desc }) => (
+              {/* Selected Professional + Verified Receipt Card */}
               <div
-                key={step}
                 style={{
-                  backgroundColor: "#FFFFFF",
-                  border: "1px solid #E4E8F0",
-                  borderRadius: "16px",
-                  padding: "24px",
-                  display: "flex",
-                  flexDirection: "column",
+                  borderRadius: "12px",
+                  border: "1px solid #E4E1D8",
+                  backgroundColor: "#F7F6F2",
+                  padding: "16px",
+                  display: "grid",
                   gap: "12px",
                 }}
               >
                 <div
                   style={{
-                    width: "40px",
-                    height: "40px",
-                    borderRadius: "10px",
-                    backgroundColor: "#EBF0FF",
                     display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: "12px",
+                    flexWrap: "wrap",
                   }}
                 >
-                  <Icon size={20} color="#3157D5" />
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontFamily: "var(--fs-font-display)",
+                          fontSize: "16px",
+                          fontWeight: 600,
+                          color: "#161614",
+                        }}
+                      >
+                        {active.businessName}
+                      </span>
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          color: "#0F5E40",
+                          backgroundColor: "#EAF5F0",
+                          border: "1px solid #C7E5D8",
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                        }}
+                        className="fs-tabular"
+                      >
+                        <Star size={12} fill="#B45309" color="#B45309" strokeWidth={1.5} />
+                        {active.rating} · {active.indications} vizinhos
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "13px", color: "#5B584F", marginTop: "2px" }}>
+                      {active.neighborhood}
+                    </div>
+                  </div>
+
+                  <span
+                    className="fs-mono"
+                    style={{
+                      fontSize: "12px",
+                      color: "#5B584F",
+                      backgroundColor: "#FFFFFF",
+                      border: "1px solid #E4E1D8",
+                      padding: "4px 8px",
+                      borderRadius: "8px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                    }}
+                  >
+                    <ReceiptText size={13} color="#157F56" strokeWidth={1.75} />
+                    {active.verifiedReceiptCode}
+                  </span>
                 </div>
-                <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700, color: "#111827" }}>
-                  {step}
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "12px",
+                    paddingTop: "10px",
+                    borderTop: "1px solid #E4E1D8",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "14px", fontWeight: 500, color: "#161614" }}>
+                      {active.serviceName}
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#858075", marginTop: "2px" }}>
+                      {active.signal}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <span
+                      className="fs-mono"
+                      style={{
+                        fontSize: "14px",
+                        fontWeight: 500,
+                        color: "#161614",
+                      }}
+                    >
+                      {active.price}
+                    </span>
+                    <Link
+                      href={active.demoHref}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        color: "#157F56",
+                        textDecoration: "none",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {active.ctaLabel}
+                      <ArrowRight size={14} strokeWidth={1.75} />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BEFORE VS AFTER — Concrete local contrast */}
+      <section id="porque-proprio" className="fs-section fs-section-surface">
+        <div className="fs-container">
+          <div style={{ maxWidth: "620px", marginBottom: "36px" }}>
+            <h2
+              className="fs-display"
+              style={{
+                margin: "0 0 12px",
+                fontSize: "clamp(26px, 3.2vw, 36px)",
+                fontWeight: 600,
+                color: "#161614",
+                lineHeight: 1.15,
+              }}
+            >
+              Feito para quem vive de indicação no bairro e não quer pagar por lead
+            </h2>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "16px",
+                color: "#5B584F",
+                lineHeight: 1.6,
+              }}
+            >
+              Em marketplaces tradicionais, você compra moedas para disputar o
+              mesmo orçamento ou entrega seu cliente para o concorrente ao lado.
+              Aqui você aparece no mapa, recebe direto no WhatsApp e fideliza no
+              seu próprio endereço.
+            </p>
+          </div>
+
+          <div className="fs-two-col">
+            <div className="fs-card-subtle">
+              <div
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#858075",
+                  marginBottom: "10px",
+                }}
+              >
+                Sem o FlowSyncApps
+              </div>
+              <h3
+                className="fs-display"
+                style={{
+                  margin: "0 0 16px",
+                  fontSize: "20px",
+                  fontWeight: 600,
+                  color: "#161614",
+                  lineHeight: 1.25,
+                }}
+              >
+                Orçamentos soltos, indicação perdida e agenda na conversa
+              </h3>
+              <ul
+                style={{
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
+                  display: "grid",
+                  gap: "12px",
+                  fontSize: "14px",
+                  color: "#5B584F",
+                  lineHeight: 1.55,
+                }}
+              >
+                <li>
+                  Vizinhos pedem indicação no grupo do condomínio e seu contato
+                  some no histórico.
+                </li>
+                <li>
+                  Apps de orçamento cobram por cada mensagem mesmo quando o
+                  serviço não fecha.
+                </li>
+                <li>
+                  Diaristas e autônomos precisam escolher entre sumir do mapa ou
+                  expor o endereço de casa.
+                </li>
+                <li>
+                  Barbearias e pet shops perdem horários no fim de semana por
+                  falta de confirmação e remarcação rápida.
+                </li>
+              </ul>
+            </div>
+
+            <div className="fs-card">
+              <div
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "#157F56",
+                  marginBottom: "10px",
+                }}
+              >
+                Com o FlowSyncApps
+              </div>
+              <h3
+                className="fs-display"
+                style={{
+                  margin: "0 0 16px",
+                  fontSize: "20px",
+                  fontWeight: 600,
+                  color: "#161614",
+                  lineHeight: 1.25,
+                }}
+              >
+                Presença local no mapa, recibo verificado e app próprio
+              </h3>
+              <ul
+                style={{
+                  margin: 0,
+                  padding: 0,
+                  listStyle: "none",
+                  display: "grid",
+                  gap: "12px",
+                  fontSize: "14px",
+                  color: "#161614",
+                  lineHeight: 1.55,
+                }}
+              >
+                {[
+                  "Mapa do bairro com fotos reais e pré-orçamento estruturado direto no seu WhatsApp.",
+                  "Recibo digital em 1 clique que convida o cliente a deixar avaliação com selo Serviço Verificado.",
+                  "Modo domicílio LGPD que exibe apenas o raio de 650 m do bairro, nunca a sua rua.",
+                  "App PWA instalável blindado para negócios com agenda, ficha do pet e resumo de caixa.",
+                ].map((line) => (
+                  <li
+                    key={line}
+                    style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}
+                  >
+                    <CheckCircle2
+                      size={16}
+                      color="#157F56"
+                      strokeWidth={1.75}
+                      style={{ flexShrink: 0, marginTop: "3px" }}
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS — 3 numbered editorial steps, zero icon boxes */}
+      <section id="como-funciona" className="fs-section fs-section-paper">
+        <div className="fs-container">
+          <div style={{ maxWidth: "600px", marginBottom: "36px" }}>
+            <h2
+              className="fs-display"
+              style={{
+                margin: "0 0 12px",
+                fontSize: "clamp(26px, 3.2vw, 36px)",
+                fontWeight: 600,
+                color: "#161614",
+                lineHeight: 1.15,
+              }}
+            >
+              No ar pelo celular em poucos minutos
+            </h2>
+            <p
+              style={{
+                margin: 0,
+                fontSize: "16px",
+                color: "#5B584F",
+                lineHeight: 1.6,
+              }}
+            >
+              Você configura tudo sozinho no navegador e, se quiser ajuda para
+              posicionar o pin no mapa ou cadastrar serviços, nossa equipe
+              atende no WhatsApp.
+            </p>
+          </div>
+
+          <div className="fs-three-col">
+            {[
+              {
+                num: "01",
+                title: "Cadastre seu perfil grátis",
+                desc: "Escolha sua profissão, suba até 3 fotos reais de trabalho e marque sua área no mapa — com opção de proteger sua rua exata.",
+              },
+              {
+                num: "02",
+                title: "Receba orçamentos ou agendamentos",
+                desc: "Moradores do bairro encontram você no mapa, no Google ou no Meta Muse e chamam no WhatsApp ou marcam horário no seu app.",
+              },
+              {
+                num: "03",
+                title: "Envie o recibo e suba nas indicações",
+                desc: "Ao concluir o trabalho, envie o recibo digital pelo WhatsApp. O cliente avalia em segundos e seu perfil ganha o selo Serviço Verificado.",
+              },
+            ].map((item) => (
+              <div
+                key={item.num}
+                className="fs-card"
+                style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+              >
+                <span
+                  className="fs-mono"
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: 500,
+                    color: "#157F56",
+                  }}
+                >
+                  {item.num}
+                </span>
+                <h3
+                  className="fs-display"
+                  style={{
+                    margin: 0,
+                    fontSize: "18px",
+                    fontWeight: 600,
+                    color: "#161614",
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {item.title}
                 </h3>
-                <p style={{ margin: 0, fontSize: "14px", color: "#4B5563", lineHeight: 1.6 }}>
-                  {desc}
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: "14px",
+                    color: "#5B584F",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {item.desc}
                 </p>
               </div>
             ))}
@@ -726,51 +814,42 @@ export function FlowSyncLanding({
         </div>
       </section>
 
-      {/* PLANS — CAC-Healthy Pro Pricing + Annual Pix Offer */}
-      <section
-        id="planos"
-        className="fs-section"
-        style={{ backgroundColor: "#FFFFFF", borderTop: "1px solid #E4E8F0" }}
-      >
+      {/* PLANS — Honest transparent pricing */}
+      <section id="planos" className="fs-section fs-section-surface">
         <div className="fs-container">
-          <div style={{ maxWidth: "680px", marginBottom: "40px" }}>
+          <div style={{ maxWidth: "600px", marginBottom: "36px" }}>
             <h2
               className="fs-display"
               style={{
-                margin: "0 0 12px",
-                fontSize: "clamp(26px, 3.6vw, 38px)",
-                fontWeight: 800,
-                color: "#111827",
+                margin: 0,
+                marginBottom: "12px",
+                fontSize: "clamp(26px, 3.2vw, 36px)",
+                fontWeight: 600,
+                color: "#161614",
                 lineHeight: 1.15,
               }}
             >
-              1 único horário salvo de falta já paga o mês inteiro.
+              Comece grátis no mapa e evolua quando precisar
             </h2>
-            <p style={{ margin: 0, fontSize: "16px", color: "#4B5563", lineHeight: 1.65 }}>
-              Comece com <strong>7 dias grátis</strong> e ativação assistida no
-              WhatsApp. Zero taxa de implantação e zero comissão sobre os seus
-              serviços.
+            <p
+              style={{
+                margin: 0,
+                fontSize: "16px",
+                color: "#5B584F",
+                lineHeight: 1.6,
+              }}
+            >
+              Zero taxa de implantação e zero comissão sobre os seus serviços.
+              Pagamento simples via Pix mensal, sem contrato preso.
             </p>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 270px), 1fr))",
-              gap: "20px",
-            }}
-          >
+          <div className="fs-three-col" style={{ alignItems: "stretch" }}>
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
+                className={plan.featured ? "fs-plan-featured" : "fs-card-subtle"}
                 style={{
-                  backgroundColor: plan.highlight ? "#0F1219" : "#F7F9FC",
-                  color: plan.highlight ? "#FFFFFF" : "#111827",
-                  border: plan.highlight
-                    ? "1.5px solid #3157D5"
-                    : "1px solid #E4E8F0",
-                  borderRadius: "18px",
-                  padding: "28px 24px",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
@@ -783,34 +862,45 @@ export function FlowSyncLanding({
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
-                      marginBottom: "10px",
                       gap: "8px",
+                      marginBottom: "10px",
                     }}
                   >
-                    <h3 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>
-                      {plan.name}
-                    </h3>
-                    <span
+                    <h3
+                      className="fs-display"
                       style={{
-                        padding: "4px 10px",
-                        borderRadius: "999px",
-                        backgroundColor: plan.highlight ? "#3157D5" : "#EBF0FF",
-                        color: plan.highlight ? "#FFFFFF" : "#3157D5",
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        whiteSpace: "nowrap",
+                        margin: 0,
+                        fontSize: "19px",
+                        fontWeight: 600,
+                        color: plan.featured ? "#FFFFFF" : "#161614",
                       }}
                     >
-                      {plan.badge}
-                    </span>
+                      {plan.name}
+                    </h3>
+                    {plan.featured && (
+                      <span
+                        style={{
+                          padding: "3px 8px",
+                          borderRadius: "999px",
+                          backgroundColor: "rgba(21, 127, 86, 0.25)",
+                          border: "1px solid rgba(74, 222, 128, 0.3)",
+                          color: "#A7F3D0",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Mais escolhido
+                      </span>
+                    )}
                   </div>
 
                   <p
                     style={{
                       margin: "0 0 20px",
                       fontSize: "14px",
-                      color: plan.highlight ? "#94A3B8" : "#4B5563",
-                      lineHeight: 1.5,
+                      color: plan.featured ? "#B8B5AA" : "#5B584F",
+                      lineHeight: 1.55,
                     }}
                   >
                     {plan.description}
@@ -818,19 +908,21 @@ export function FlowSyncLanding({
 
                   <div style={{ marginBottom: "20px" }}>
                     <div
-                      className="fs-display"
+                      className="fs-mono"
                       style={{
-                        fontSize: "34px",
-                        fontWeight: 800,
-                        fontVariantNumeric: "tabular-nums",
+                        fontSize: "32px",
+                        fontWeight: 500,
+                        color: plan.featured ? "#FFFFFF" : "#161614",
+                        lineHeight: 1.1,
                       }}
                     >
                       {plan.price}
                       <span
                         style={{
+                          fontFamily: "var(--fs-font-sans)",
                           fontSize: "14px",
-                          fontWeight: 500,
-                          opacity: 0.7,
+                          fontWeight: 400,
+                          color: plan.featured ? "#A19E94" : "#858075",
                         }}
                       >
                         {plan.period}
@@ -839,12 +931,12 @@ export function FlowSyncLanding({
                     <div
                       style={{
                         fontSize: "12px",
-                        color: plan.highlight ? "#5EEAD4" : "#16865B",
-                        fontWeight: 600,
-                        marginTop: "4px",
+                        color: plan.featured ? "#A7F3D0" : "#157F56",
+                        fontWeight: 500,
+                        marginTop: "6px",
                       }}
                     >
-                      {plan.subline}
+                      {plan.note}
                     </div>
                   </div>
 
@@ -853,8 +945,7 @@ export function FlowSyncLanding({
                       margin: 0,
                       padding: 0,
                       listStyle: "none",
-                      display: "flex",
-                      flexDirection: "column",
+                      display: "grid",
                       gap: "10px",
                       fontSize: "14px",
                     }}
@@ -866,12 +957,15 @@ export function FlowSyncLanding({
                           display: "flex",
                           alignItems: "flex-start",
                           gap: "8px",
-                          color: plan.highlight ? "#E2E8F0" : "#374151",
+                          color: plan.featured ? "#E4E1D8" : "#3E3C36",
+                          lineHeight: 1.45,
                         }}
                       >
-                        <IconCheck
-                          size={16}
-                          color={plan.highlight ? "#5EEAD4" : "#16865B"}
+                        <Check
+                          size={15}
+                          color={plan.featured ? "#6EE7B7" : "#157F56"}
+                          strokeWidth={2}
+                          style={{ flexShrink: 0, marginTop: "3px" }}
                         />
                         <span>{feat}</span>
                       </li>
@@ -882,19 +976,9 @@ export function FlowSyncLanding({
                 <Link
                   href="/admin"
                   className={
-                    plan.highlight
-                      ? "fs-hero-cta fs-hero-cta-primary"
-                      : "fs-hero-cta"
+                    plan.featured ? "fs-btn fs-btn-primary" : "fs-btn fs-btn-secondary"
                   }
-                  style={
-                    plan.highlight
-                      ? undefined
-                      : {
-                          backgroundColor: "#FFFFFF",
-                          color: "#111827",
-                          border: "1px solid #D1D5DB",
-                        }
-                  }
+                  style={{ width: "100%" }}
                 >
                   {plan.cta}
                 </Link>
@@ -902,97 +986,99 @@ export function FlowSyncLanding({
             ))}
           </div>
 
-          {/* Transparent Roadmap Note (Honest Fase 2 NFS-e — zero false promises) */}
+          {/* Transparent Fase 2 NFS-e note */}
           <div
             style={{
               marginTop: "24px",
-              padding: "18px 22px",
-              borderRadius: "14px",
-              backgroundColor: "#F7F9FC",
-              border: "1px solid #E4E8F0",
+              padding: "20px 24px",
+              borderRadius: "12px",
+              backgroundColor: "#F7F6F2",
+              border: "1px solid #E4E1D8",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
               flexWrap: "wrap",
-              gap: "14px",
+              gap: "16px",
             }}
           >
-            <div style={{ maxWidth: "740px" }}>
-              <strong style={{ fontSize: "14px", color: "#111827" }}>
-                Em breve (Fase 2): Emissão oficial de NFS-e Padrão Nacional integrada
-              </strong>
-              <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#4B5563", lineHeight: 1.55 }}>
-                Hoje você já conta com <strong>comprovante de atendimento e relatório de caixa/comissões</strong> (sem valor fiscal; não substitui contador). Assinantes da Fase 1 têm acesso antecipado gratuito à ativação da emissão oficial de NFS-e assim que homologada.
+            <div style={{ maxWidth: "720px" }}>
+              <div
+                style={{
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  color: "#161614",
+                }}
+              >
+                Fase 2 em preparação: emissão oficial de NFS-e Padrão Nacional
+              </div>
+              <p
+                style={{
+                  margin: "4px 0 0",
+                  fontSize: "13px",
+                  color: "#5B584F",
+                  lineHeight: 1.55,
+                }}
+              >
+                Hoje você já conta com recibo digital de serviço e controle de
+                caixa (sem valor fiscal; não substitui contador). Quem assina na
+                Fase 1 recebe acesso antecipado à NFS-e integrada assim que
+                homologada.
               </p>
             </div>
-            <Link
-              href="/admin"
-              style={{
-                padding: "10px 18px",
-                borderRadius: "10px",
-                backgroundColor: "#111827",
-                color: "#FFFFFF",
-                textDecoration: "none",
-                fontSize: "13px",
-                fontWeight: 700,
-                whiteSpace: "nowrap",
-              }}
-            >
-              Garantir 7 Dias Grátis
+            <Link href="/admin" className="fs-btn fs-btn-dark" style={{ whiteSpace: "nowrap" }}>
+              Garantir acesso
             </Link>
           </div>
         </div>
       </section>
 
-      {/* CLOSING CTA BANNER */}
-      <section
-        style={{
-          backgroundColor: "#0B0D12",
-          color: "#FFFFFF",
-          padding: "72px 0",
-        }}
-      >
+      {/* CLOSING CTA */}
+      <section className="fs-section fs-section-paper">
         <div
           className="fs-container"
           style={{
             display: "flex",
             flexDirection: "column",
-            alignItems: "center",
-            textAlign: "center",
-            gap: "18px",
+            alignItems: "flex-start",
+            gap: "16px",
+            maxWidth: "740px",
+            margin: "0 auto",
           }}
         >
           <h2
             className="fs-display"
             style={{
               margin: 0,
-              fontSize: "clamp(28px, 4vw, 44px)",
-              fontWeight: 800,
-              maxWidth: "22ch",
+              fontSize: "clamp(28px, 3.6vw, 40px)",
+              fontWeight: 600,
+              color: "#161614",
               lineHeight: 1.12,
             }}
           >
-            Coloque o app do seu negócio na tela do seu cliente hoje.
+            Coloque seu trabalho no mapa do bairro hoje
           </h2>
           <p
             style={{
               margin: 0,
               fontSize: "16px",
-              color: "#BAC4D6",
-              maxWidth: "56ch",
+              color: "#5B584F",
               lineHeight: 1.6,
+              maxWidth: "54ch",
             }}
           >
-            Crie em 1 minuto, teste 7 dias grátis com suporte humano no WhatsApp e
-            pare de perder horários por falta de confirmação.
+            Cadastro gratuito em poucos minutos pelo celular, com recibos
+            digitais para construir sua reputação verificada com clientes reais.
           </p>
-          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center", paddingTop: "8px" }}>
-            <Link href="/admin" className="fs-hero-cta fs-hero-cta-primary">
-              Criar Meu App Agora
-              <IconArrowRight size={17} color="#FFFFFF" />
+          <div
+            className="fs-hero-actions"
+            style={{ display: "flex", gap: "12px", flexWrap: "wrap", paddingTop: "8px" }}
+          >
+            <Link href="/admin" className="fs-btn fs-btn-primary">
+              Cadastrar meu negócio grátis
+              <ArrowRight size={16} strokeWidth={1.75} />
             </Link>
-            <Link href={active.demoHref} className="fs-hero-cta fs-hero-cta-ghost">
-              Testar Demo ({active.label})
+            <Link href="/profissionais" className="fs-btn fs-btn-secondary">
+              Explorar mapa de profissionais
             </Link>
           </div>
         </div>
@@ -1001,10 +1087,9 @@ export function FlowSyncLanding({
       {/* FOOTER */}
       <footer
         style={{
-          backgroundColor: "#08090D",
-          color: "#94A3B8",
+          backgroundColor: "#F7F6F2",
+          color: "#5B584F",
           padding: "28px 0",
-          borderTop: "1px solid rgba(255,255,255,0.08)",
           fontSize: "13px",
         }}
       >
@@ -1015,37 +1100,39 @@ export function FlowSyncLanding({
             justifyContent: "space-between",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: "14px",
+            gap: "16px",
           }}
         >
           <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-            <IconShield size={15} color="#5EEAD4" />
+            <ShieldCheck size={16} color="#157F56" strokeWidth={1.75} />
             <span>
-              <strong style={{ color: "#FFFFFF" }}>FlowSyncApps</strong> — Seu app próprio, sua agenda cheia.
+              <strong style={{ color: "#161614", fontWeight: 600 }}>FlowSyncApps</strong>{" "}
+              — Profissionais do bairro no mapa e app próprio
             </span>
           </div>
-          <div style={{ display: "flex", gap: "18px", flexWrap: "wrap" }}>
-            <Link href="/demo" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Demo Barbearia
+          <div style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
+            <Link href="/profissionais" className="fs-footer-link" style={{ color: "#157F56", fontWeight: 600 }}>
+              Mapa de profissionais
             </Link>
-            <Link href="/demo/petshop" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Demo Pet Shop
+            <Link href="/demo" className="fs-footer-link">
+              Demo barbearia
             </Link>
-            <Link href="/profissionais" style={{ color: "#4ADE80", textDecoration: "none", fontWeight: 600 }}>
-              Mapa de Profissionais
+            <Link href="/demo/petshop" className="fs-footer-link">
+              Demo pet shop
             </Link>
-            <Link href="/admin" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Painel Admin
+            <Link href="/admin" className="fs-footer-link">
+              Painel
             </Link>
-            <Link href="/termos" style={{ color: "#94A3B8", textDecoration: "none" }}>
-              Termos de Uso
+            <Link href="/termos" className="fs-footer-link">
+              Termos de uso
             </Link>
-            <Link href="/privacidade" style={{ color: "#94A3B8", textDecoration: "none" }}>
+            <Link href="/privacidade" className="fs-footer-link">
               Privacidade (LGPD)
             </Link>
           </div>
         </div>
       </footer>
+
       <WhatsAppSupportButton
         variant="floating"
         whatsappNumber={supportWhatsapp}

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { DirectoryExplorer } from "@/components/directory/DirectoryExplorer";
-import { IconArrowRight, IconSparkles } from "@/components/icons";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import {
   DIRECTORY_CATEGORIES,
@@ -50,79 +52,34 @@ export default async function PublicDirectoryPage({
   );
 
   return (
-      <div
-        style={{
-          minHeight: "100vh",
-          maxWidth: "100%",
-          overflowX: "clip",
-          background:
-            "radial-gradient(circle at top right, rgba(34,197,94,0.12), transparent 40%), #0B1014",
-          color: "#F8FAFC",
-          fontFamily: "var(--font-inter, Inter, system-ui, sans-serif)",
-        }}
-      >
+    <div className="fs-dir-page">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
       {/* Top Navigation */}
-      <header
-        style={{
-          borderBottom: "1px solid rgba(148, 163, 184, 0.14)",
-          backgroundColor: "rgba(11, 16, 20, 0.92)",
-          backdropFilter: "blur(12px)",
-          position: "sticky",
-          top: 0,
-          zIndex: 600,
-        }}
-      >
+      <header className="fs-dir-header">
         <div
           style={{
-            maxWidth: "1160px",
+            maxWidth: "1120px",
             margin: "0 auto",
-            padding: "14px 20px",
+            padding: "12px 20px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: "16px",
+            gap: "12px",
             flexWrap: "wrap",
           }}
         >
-          <Link
-            href="/"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "10px",
-              color: "#FFFFFF",
-              textDecoration: "none",
-              fontWeight: 800,
-              fontSize: "17px",
-            }}
-          >
-            <span
-              style={{
-                width: "28px",
-                height: "28px",
-                borderRadius: "8px",
-                background: "linear-gradient(135deg, #22C55E, #15A6A0)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <IconSparkles size={15} color="#06120A" />
-            </span>
-            FlowSyncApps
-          </Link>
+          <BrandMark href="/" size={28} />
 
           <nav
             aria-label="Navegação do mapa de profissionais"
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "10px",
+              gap: "8px",
               fontSize: "13px",
               flexShrink: 0,
             }}
@@ -130,18 +87,18 @@ export default async function PublicDirectoryPage({
             <PwaInstallPrompt
               appName="FlowSyncApps"
               enabled={true}
-              accentColor="#22C55E"
-              accentText="#06120A"
+              accentColor="#157F56"
+              accentText="#FFFFFF"
             />
             <Link
               href="/admin"
               style={{
-                backgroundColor: "rgba(34, 197, 94, 0.14)",
-                border: "1px solid rgba(34, 197, 94, 0.35)",
-                color: "#4ADE80",
+                backgroundColor: "#FFFFFF",
+                border: "1px solid #D3CEC2",
+                color: "#161614",
                 padding: "8px 12px",
-                borderRadius: "9px",
-                fontWeight: 700,
+                borderRadius: "8px",
+                fontWeight: 600,
                 textDecoration: "none",
                 whiteSpace: "nowrap",
               }}
@@ -154,38 +111,40 @@ export default async function PublicDirectoryPage({
 
       <main
         style={{
-          maxWidth: "1160px",
+          maxWidth: "1120px",
           margin: "0 auto",
-          padding: "24px 16px 104px",
+          padding: "28px 20px 104px",
         }}
       >
-        <section style={{ maxWidth: "780px", marginBottom: "24px" }}>
+        <section style={{ maxWidth: "680px", marginBottom: "24px" }}>
           <h1
             style={{
-              margin: "0 0 10px",
-              fontSize: "clamp(26px, 4.2vw, 40px)",
+              margin: "0 0 8px",
+              fontFamily: "var(--fs-font-display)",
+              fontSize: "clamp(26px, 3.8vw, 38px)",
               lineHeight: 1.12,
-              letterSpacing: "-0.02em",
-              fontWeight: 800,
+              letterSpacing: "-0.03em",
+              fontWeight: 600,
+              color: "#161614",
             }}
           >
-            Encontre profissionais indicados no mapa do seu bairro
+            Profissionais indicados no mapa do seu bairro
           </h1>
           <p
             style={{
               margin: 0,
-              fontSize: "16px",
+              fontSize: "15px",
               lineHeight: 1.55,
-              color: "#94A3B8",
+              color: "#5B584F",
             }}
           >
             Eletrônicas, cabeleireiros, barbearias, pedreiros, diaristas,
-            marceneiros e pet shops sempre visíveis no mapa — com agendamento
-            online ou orçamento direto no WhatsApp.
+            marceneiros e pet shops perto de você — com orçamento direto no
+            WhatsApp ou agendamento online.
           </p>
         </section>
 
-        {/* Interactive Map + Indica+ Discovery Explorer */}
+        {/* Interactive Map + Discovery Explorer */}
         <DirectoryExplorer
           initialBusinesses={businesses}
           initialCity={cidade ?? ""}
@@ -198,11 +157,9 @@ export default async function PublicDirectoryPage({
           <p
             style={{
               margin: "0 0 10px",
-              fontSize: "12px",
-              fontWeight: 700,
-              color: "#64748B",
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
+              fontSize: "13px",
+              fontWeight: 600,
+              color: "#5B584F",
             }}
           >
             Buscas rápidas por categoria
@@ -217,33 +174,37 @@ export default async function PublicDirectoryPage({
                   key={cat.slug}
                   href={`/profissionais/${targetCity}/${cat.slug}`}
                   style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
                     padding: "6px 12px",
-                    borderRadius: "999px",
-                    border: "1px solid rgba(148, 163, 184, 0.16)",
-                    backgroundColor: "#131A20",
-                    color: "#CBD5E1",
+                    borderRadius: "8px",
+                    border: "1px solid #E4E1D8",
+                    backgroundColor: "#FFFFFF",
+                    color: "#3E3C36",
                     textDecoration: "none",
                     fontSize: "12px",
                     fontWeight: 500,
                   }}
                 >
-                  {cat.emoji} {cat.label} em{" "}
-                  {cidade || uniqueCities[0] || "Fortaleza"}
+                  <CategoryIcon slug={cat.slug} size={13} color={cat.pinColor} strokeWidth={1.75} />
+                  <span>
+                    {cat.label} em {cidade || uniqueCities[0] || "Fortaleza"}
+                  </span>
                 </Link>
               );
             })}
           </div>
         </section>
 
-        {/* Monetization / Acquisition Banner */}
+        {/* Acquisition Banner — Clean charcoal card matching Claro Cartográfico */}
         <section
           style={{
-            marginTop: "48px",
+            marginTop: "40px",
             padding: "28px 24px",
-            borderRadius: "18px",
-            border: "1px solid rgba(34, 197, 94, 0.35)",
-            background:
-              "linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(21, 166, 160, 0.12))",
+            borderRadius: "16px",
+            backgroundColor: "#161614",
+            color: "#F7F6F2",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -251,21 +212,29 @@ export default async function PublicDirectoryPage({
             flexWrap: "wrap",
           }}
         >
-          <div style={{ maxWidth: "640px" }}>
-            <h2 style={{ margin: "0 0 8px", fontSize: "22px", color: "#FFFFFF" }}>
-              Quer seu estabelecimento sempre visível e indicado no mapa?
+          <div style={{ maxWidth: "600px" }}>
+            <h2
+              style={{
+                margin: "0 0 8px",
+                fontFamily: "var(--fs-font-display)",
+                fontSize: "22px",
+                fontWeight: 600,
+                color: "#FFFFFF",
+              }}
+            >
+              Quer seu trabalho visível e indicado no mapa do bairro?
             </h2>
             <p
               style={{
                 margin: 0,
-                color: "#CBD5E1",
-                fontSize: "15px",
-                lineHeight: 1.55,
+                color: "#B8B5AA",
+                fontSize: "14px",
+                lineHeight: 1.6,
               }}
             >
-              Cadastre seu negócio em 1 minuto, marque sua posição no mapa e
-              receba clientes do seu bairro, do Google e do Meta Muse — com
-              página própria, agenda e botão direto para o seu WhatsApp.
+              Cadastre seu perfil grátis pelo celular, marque sua área no mapa e
+              envie recibos digitais que trazem avaliações verificadas de
+              clientes reais.
             </p>
           </div>
           <Link
@@ -274,17 +243,18 @@ export default async function PublicDirectoryPage({
               display: "inline-flex",
               alignItems: "center",
               gap: "8px",
-              padding: "13px 22px",
+              padding: "12px 20px",
               borderRadius: "10px",
-              backgroundColor: "#22C55E",
-              color: "#06120A",
-              fontWeight: 800,
+              backgroundColor: "#157F56",
+              color: "#FFFFFF",
+              fontWeight: 600,
               fontSize: "14px",
               textDecoration: "none",
+              whiteSpace: "nowrap",
             }}
           >
-            Colocar meu negócio no mapa
-            <IconArrowRight size={16} />
+            Cadastrar meu negócio
+            <ArrowRight size={16} strokeWidth={1.75} />
           </Link>
         </section>
       </main>

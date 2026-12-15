@@ -51,7 +51,7 @@ export async function generateViewport(): Promise<Viewport> {
   return {
     themeColor:
       tenant.resolutionKind === "platform_root"
-        ? "#0B1014"
+        ? "#F7F6F2"
         : tenant.brand.brandPrimary,
     width: "device-width",
     initialScale: 1,
@@ -73,7 +73,9 @@ export default async function RootLayout({
         {
           "--font-inter": "'Inter', system-ui, -apple-system, sans-serif",
           "--font-display":
-            "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif",
+            "'Instrument Sans', 'Inter', system-ui, -apple-system, sans-serif",
+          "--font-mono":
+            "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
         } as React.CSSProperties
       }
     >
@@ -86,7 +88,7 @@ export default async function RootLayout({
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
         />
       </head>
       <body style={{ fontFamily: "var(--font-inter)" }}>

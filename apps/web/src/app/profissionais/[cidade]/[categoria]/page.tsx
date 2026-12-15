@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import {
-  IconArrowRight,
-  IconCalendar,
-  IconMapPin,
-  IconSparkles,
-} from "@/components/icons";
+import { ArrowRight, Calendar, MapPin } from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 import {
   buildDirectoryItemListJsonLd,
   fetchPublicDirectory,
@@ -32,8 +28,8 @@ export async function generateMetadata({
   const catMeta = findCategoryMetaBySlug(categoria);
   const catLabel = catMeta?.pluralLabel ?? titleCaseFromSlug(categoria);
 
-  const title = `${catLabel} em ${cityLabel} — Agende Online pelo Celular ou Meta Muse | FlowSyncApps`;
-  const description = `Veja horários disponíveis, serviços e preços de ${catLabel.toLowerCase()} em ${cityLabel}. Agendamento online 24h direto pelo celular ou assistentes de IA como o Meta Muse.`;
+  const title = `${catLabel} em ${cityLabel} — Mapa e Agendamento Online | FlowSyncApps`;
+  const description = `Veja profissionais de ${catLabel.toLowerCase()} em ${cityLabel} no mapa do bairro, com avaliações de vizinhos, orçamento no WhatsApp e agendamento online.`;
 
   return {
     title,
@@ -67,17 +63,16 @@ export default async function LocalCategoryDirectoryPage({
     limit: 60,
   });
 
-  const pageTitle = `${catLabel} em ${cityLabel} com Agendamento Online`;
+  const pageTitle = `${catLabel} em ${cityLabel}`;
   const jsonLd = buildDirectoryItemListJsonLd(businesses, origin, pageTitle);
 
   return (
     <div
       style={{
         minHeight: "100vh",
-        background:
-          "radial-gradient(circle at top right, rgba(21,166,160,0.16), transparent 45%), #060B18",
-        color: "#F8FAFC",
-        fontFamily: "var(--font-inter, Inter, system-ui, sans-serif)",
+        backgroundColor: "#F7F6F2",
+        color: "#161614",
+        fontFamily: "var(--fs-font-sans)",
       }}
     >
       <script
@@ -87,15 +82,19 @@ export default async function LocalCategoryDirectoryPage({
 
       <header
         style={{
-          borderBottom: "1px solid rgba(148, 163, 184, 0.14)",
-          backgroundColor: "rgba(6, 11, 24, 0.9)",
+          borderBottom: "1px solid #E4E1D8",
+          backgroundColor: "rgba(247, 246, 242, 0.94)",
+          backdropFilter: "blur(10px)",
+          position: "sticky",
+          top: 0,
+          zIndex: 40,
         }}
       >
         <div
           style={{
-            maxWidth: "1080px",
+            maxWidth: "1120px",
             margin: "0 auto",
-            padding: "16px 20px",
+            padding: "12px 20px",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -103,126 +102,109 @@ export default async function LocalCategoryDirectoryPage({
             flexWrap: "wrap",
           }}
         >
-          <Link
-            href="/"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "10px",
-              color: "#FFFFFF",
-              textDecoration: "none",
-              fontWeight: 700,
-              fontSize: "17px",
-            }}
-          >
-            <span
-              style={{
-                width: "28px",
-                height: "28px",
-                borderRadius: "8px",
-                background: "linear-gradient(135deg, #3157D5, #15A6A0)",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <IconSparkles size={15} color="#FFFFFF" />
-            </span>
-            FlowSyncApps
-          </Link>
+          <BrandMark href="/" size={28} />
 
-          <div style={{ display: "flex", alignItems: "center", gap: "16px", fontSize: "14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "13px" }}>
             <Link
               href="/profissionais"
-              style={{ color: "#CBD5E1", textDecoration: "none" }}
+              style={{ color: "#5B584F", textDecoration: "none", fontWeight: 500 }}
             >
-              Todos os Profissionais
+              Mapa completo
             </Link>
             <Link
               href="/admin"
               style={{
-                backgroundColor: "#3157D5",
+                backgroundColor: "#157F56",
                 color: "#FFFFFF",
-                padding: "9px 16px",
+                padding: "8px 14px",
                 borderRadius: "8px",
                 fontWeight: 600,
                 textDecoration: "none",
               }}
             >
-              Cadastrar Meu Perfil
+              Cadastrar negócio
             </Link>
           </div>
         </div>
       </header>
 
-      <main style={{ maxWidth: "1080px", margin: "0 auto", padding: "48px 20px 80px" }}>
+      <main style={{ maxWidth: "1120px", margin: "0 auto", padding: "40px 20px 80px" }}>
         <nav
           aria-label="Breadcrumb"
-          style={{ marginBottom: "18px", fontSize: "13px", color: "#94A3B8" }}
+          style={{ marginBottom: "16px", fontSize: "13px", color: "#858075" }}
         >
-          <Link href="/" style={{ color: "#94A3B8", textDecoration: "none" }}>
+          <Link href="/" style={{ color: "#5B584F", textDecoration: "none" }}>
             FlowSyncApps
           </Link>{" "}
           /{" "}
           <Link
             href="/profissionais"
-            style={{ color: "#94A3B8", textDecoration: "none" }}
+            style={{ color: "#5B584F", textDecoration: "none" }}
           >
             Profissionais
           </Link>{" "}
-          / <span style={{ color: "#F8FAFC" }}>{cityLabel}</span> /{" "}
-          <span style={{ color: "#5EEAD4" }}>{catLabel}</span>
+          / <span style={{ color: "#161614" }}>{cityLabel}</span> /{" "}
+          <span style={{ color: "#157F56", fontWeight: 500 }}>{catLabel}</span>
         </nav>
 
         <h1
           style={{
-            margin: "0 0 12px",
-            fontSize: "clamp(28px, 4.5vw, 42px)",
-            lineHeight: 1.15,
-            letterSpacing: "-0.02em",
+            margin: "0 0 10px",
+            fontFamily: "var(--fs-font-display)",
+            fontSize: "clamp(28px, 4vw, 40px)",
+            fontWeight: 600,
+            lineHeight: 1.12,
+            letterSpacing: "-0.03em",
+            color: "#161614",
           }}
         >
           {catLabel} em {cityLabel}
         </h1>
         <p
           style={{
-            margin: "0 0 34px",
-            maxWidth: "740px",
-            fontSize: "16px",
+            margin: "0 0 32px",
+            maxWidth: "660px",
+            fontSize: "15px",
             lineHeight: 1.6,
-            color: "#94A3B8",
+            color: "#5B584F",
           }}
         >
-          Escolha um profissional ou estabelecimento abaixo para consultar
-          horários ao vivo, preços e confirmar seu agendamento online em
-          segundos — sem precisar trocar dezenas de mensagens.
+          Consulte perfis verificados no bairro, fotos reais e contato direto
+          pelo WhatsApp ou agendamento online.
         </p>
 
         {businesses.length === 0 ? (
           <div
             style={{
-              padding: "36px 24px",
+              padding: "32px 24px",
               borderRadius: "16px",
-              border: "1px solid rgba(148, 163, 184, 0.18)",
-              backgroundColor: "rgba(15, 23, 42, 0.78)",
+              border: "1px solid #E4E1D8",
+              backgroundColor: "#FFFFFF",
             }}
           >
-            <h2 style={{ margin: "0 0 10px", fontSize: "21px" }}>
-              Seja o primeiro profissional de {catLabel.toLowerCase()} em{" "}
-              {cityLabel} conectado ao Meta Muse
+            <h2
+              style={{
+                margin: "0 0 8px",
+                fontFamily: "var(--fs-font-display)",
+                fontSize: "20px",
+                fontWeight: 600,
+                color: "#161614",
+              }}
+            >
+              Seja o primeiro profissional de {catLabel.toLowerCase()} em {cityLabel}
             </h2>
             <p
               style={{
-                margin: "0 0 22px",
-                color: "#94A3B8",
-                fontSize: "15px",
+                margin: "0 0 20px",
+                color: "#5B584F",
+                fontSize: "14px",
                 lineHeight: 1.6,
+                maxWidth: "56ch",
               }}
             >
-              Ainda não há profissionais desta categoria publicados em{" "}
-              {cityLabel}. Cadastre-se agora pelo celular em 5 minutos, ative
-              sua página pública e comece a receber agendamentos e emitir Nota
-              Fiscal (NFS-e 2027) com 14 dias grátis.
+              Ainda não há profissionais desta categoria publicados em {cityLabel}.
+              Cadastre seu perfil gratuitamente pelo celular e apareça no mapa do
+              seu bairro.
             </p>
             <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
               <Link
@@ -231,43 +213,44 @@ export default async function LocalCategoryDirectoryPage({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "8px",
-                  padding: "12px 20px",
+                  padding: "11px 18px",
                   borderRadius: "10px",
-                  backgroundColor: "#3157D5",
+                  backgroundColor: "#157F56",
                   color: "#FFFFFF",
                   fontWeight: 600,
+                  fontSize: "14px",
                   textDecoration: "none",
                 }}
               >
-                Cadastrar em {cityLabel} (14 dias grátis)
-                <IconArrowRight size={16} />
+                Cadastrar grátis em {cityLabel}
+                <ArrowRight size={16} strokeWidth={1.75} />
               </Link>
-              {categoria === "diarista" && (
-                <Link
-                  href="/demo/diarista"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    padding: "12px 20px",
-                    borderRadius: "10px",
-                    border: "1px solid rgba(148, 163, 184, 0.25)",
-                    color: "#F8FAFC",
-                    fontWeight: 600,
-                    textDecoration: "none",
-                  }}
-                >
-                  Ver Exemplo de App para Diarista
-                </Link>
-              )}
+              <Link
+                href="/profissionais"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "11px 18px",
+                  borderRadius: "10px",
+                  border: "1px solid #D3CEC2",
+                  backgroundColor: "#FFFFFF",
+                  color: "#161614",
+                  fontWeight: 600,
+                  fontSize: "14px",
+                  textDecoration: "none",
+                }}
+              >
+                Ver todo o mapa
+              </Link>
             </div>
           </div>
         ) : (
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))",
-              gap: "20px",
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 310px), 1fr))",
+              gap: "16px",
             }}
           >
             {businesses.map((biz) => (
@@ -277,10 +260,10 @@ export default async function LocalCategoryDirectoryPage({
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
-                  padding: "22px",
+                  padding: "20px",
                   borderRadius: "16px",
-                  backgroundColor: "rgba(15, 23, 42, 0.88)",
-                  border: "1px solid rgba(148, 163, 184, 0.16)",
+                  backgroundColor: "#FFFFFF",
+                  border: "1px solid #E4E1D8",
                 }}
               >
                 <div>
@@ -290,14 +273,24 @@ export default async function LocalCategoryDirectoryPage({
                       alignItems: "center",
                       gap: "5px",
                       fontSize: "12px",
-                      color: "#5EEAD4",
-                      marginBottom: "10px",
+                      color: "#157F56",
+                      fontWeight: 500,
+                      marginBottom: "8px",
                     }}
                   >
-                    <IconMapPin size={13} />
-                    {[biz.city, biz.state].filter(Boolean).join(", ") || cityLabel}
+                    <MapPin size={13} strokeWidth={1.75} />
+                    {[biz.neighborhood, biz.city, biz.state].filter(Boolean).join(" · ") ||
+                      cityLabel}
                   </div>
-                  <h2 style={{ margin: "0 0 8px", fontSize: "20px" }}>
+                  <h2
+                    style={{
+                      margin: "0 0 8px",
+                      fontFamily: "var(--fs-font-display)",
+                      fontSize: "19px",
+                      fontWeight: 600,
+                      color: "#161614",
+                    }}
+                  >
                     {biz.display_name}
                   </h2>
                   <p
@@ -305,14 +298,14 @@ export default async function LocalCategoryDirectoryPage({
                       margin: "0 0 14px",
                       fontSize: "14px",
                       lineHeight: 1.55,
-                      color: "#94A3B8",
+                      color: "#5B584F",
                     }}
                   >
                     {biz.description ??
-                      "Atendimento com agendamento online pelo celular ou Meta Muse."}
+                      "Atendimento no bairro com contato direto e agendamento online."}
                   </p>
-                  {biz.address_line && (
-                    <p style={{ margin: "0 0 16px", fontSize: "13px", color: "#64748B" }}>
+                  {biz.address_line && !biz.hide_exact_address && (
+                    <p style={{ margin: "0 0 16px", fontSize: "12px", color: "#858075" }}>
                       {biz.address_line}
                     </p>
                   )}
@@ -325,17 +318,17 @@ export default async function LocalCategoryDirectoryPage({
                     alignItems: "center",
                     justifyContent: "center",
                     gap: "8px",
-                    padding: "11px 16px",
-                    borderRadius: "9px",
-                    backgroundColor: biz.brand_primary || "#3157D5",
+                    padding: "10px 16px",
+                    borderRadius: "8px",
+                    backgroundColor: "#157F56",
                     color: "#FFFFFF",
                     fontWeight: 600,
-                    fontSize: "14px",
+                    fontSize: "13px",
                     textDecoration: "none",
                   }}
                 >
-                  <IconCalendar size={15} />
-                  Ver Horários e Agendar Online
+                  <Calendar size={15} strokeWidth={1.75} />
+                  Ver perfil e horários
                 </Link>
               </article>
             ))}

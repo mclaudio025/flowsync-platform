@@ -7,6 +7,22 @@ import {
   type PublicStorefrontPayload,
   type ReportReason,
 } from "@flowsync/shared-types";
+import {
+  Briefcase,
+  Check,
+  ChevronDown,
+  Flag,
+  Lock,
+  Map,
+  MapPin,
+  MessageCircle,
+  Search,
+  Shield,
+  Star,
+  ThumbsUp,
+  X,
+} from "lucide-react";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { platformApi } from "@/lib/api-client";
 import {
   DIRECTORY_CATEGORIES,
@@ -15,6 +31,7 @@ import {
   slugifyPath,
 } from "@/lib/directory";
 import { ProfessionalsMap } from "./ProfessionalsMap";
+import "./directory.css";
 
 interface DirectoryExplorerProps {
   initialBusinesses: PublicStorefrontPayload[];
@@ -183,7 +200,7 @@ export function DirectoryExplorer({
 
   function handleRequestLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocationNotice("Seu navegador não suporta GPS automático.");
+      setLocationNotice("Seu navegador não suporta localização automática.");
       return;
     }
     setLocating(true);
@@ -194,11 +211,11 @@ export function DirectoryExplorer({
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
-        setLocationNotice("Mostrando profissionais mais próximos de você!");
+        setLocationNotice("Ordenado pelos profissionais mais próximos de você.");
         setLocating(false);
       },
       () => {
-        setLocationNotice("Permissão de GPS negada. Você pode escolher o bairro acima.");
+        setLocationNotice("Permissão de GPS negada. Escolha o bairro no seletor acima.");
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -234,7 +251,7 @@ export function DirectoryExplorer({
             : b,
         ),
       );
-      setIndFeedback("Indicação verificada e registrada! Obrigado por ajudar seus vizinhos.");
+      setIndFeedback("Indicação registrada. Obrigado por ajudar seus vizinhos.");
       setTimeout(() => {
         setIndicateTarget(null);
         setIndName("");
@@ -265,7 +282,7 @@ export function DirectoryExplorer({
         reason: reportReason,
         details: reportDetails.trim() || null,
       });
-      setReportFeedback("Denúncia registrada. Nossa moderação vai analisar rapidamente.");
+      setReportFeedback("Denúncia registrada para análise da moderação.");
       setTimeout(() => {
         setReportTarget(null);
         setReportReason("wrong_info");
@@ -290,7 +307,7 @@ export function DirectoryExplorer({
     void platformApi.recordWhatsappContactClick(quoteTarget.slug).catch(() => {});
 
     const lines = [
-      `Olá, ${quoteTarget.display_name}! Encontrei seu perfil no mapa do FlowSyncApps e gostaria de pedir um orçamento.`,
+      `Olá, ${quoteTarget.display_name}. Encontrei seu perfil no mapa do FlowSyncApps e gostaria de pedir um orçamento.`,
       quoteNeighborhood.trim() ? `• Bairro: ${quoteNeighborhood.trim()}` : null,
       quoteText.trim() ? `• Serviço / Defeito: ${quoteText.trim()}` : null,
       `• Precisa de visita ou retirada em domicílio? ${quoteNeedsVisit === "sim" ? "Sim" : "Não"}`,
@@ -305,14 +322,14 @@ export function DirectoryExplorer({
   const primaryCategories = DIRECTORY_CATEGORIES.slice(0, 11);
 
   return (
-    <div style={{ display: "grid", gap: "22px" }}>
-      {/* Indica+ Inspired Top Location & Search Header */}
+    <div style={{ display: "grid", gap: "20px" }}>
+      {/* Top Location, Search & Category Filter Card */}
       <section
         style={{
           padding: "20px",
-          borderRadius: "20px",
-          backgroundColor: "#131A20",
-          border: "1px solid rgba(148, 163, 184, 0.14)",
+          borderRadius: "16px",
+          backgroundColor: "#FFFFFF",
+          border: "1px solid #E4E1D8",
           display: "grid",
           gap: "16px",
         }}
@@ -320,53 +337,54 @@ export function DirectoryExplorer({
         <div
           style={{
             display: "flex",
-            alignItems: "flex-end",
+            alignItems: "center",
             justifyContent: "space-between",
-            gap: "14px",
+            gap: "12px",
             flexWrap: "wrap",
           }}
         >
-          <div style={{ display: "grid", gap: "4px" }}>
+          <div style={{ display: "grid", gap: "2px" }}>
             <span
               style={{
-                fontSize: "11px",
-                fontWeight: 800,
-                letterSpacing: "0.08em",
-                color: "#22C55E",
-                textTransform: "uppercase",
+                fontSize: "12px",
+                fontWeight: 500,
+                color: "#858075",
               }}
             >
-              LOCALIZAÇÃO
+              Bairro ou cidade
             </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
               <select
                 value={selectedArea}
                 onChange={(e) => setSelectedArea(e.target.value)}
                 aria-label="Selecionar bairro ou cidade"
                 style={{
+                  appearance: "none",
                   backgroundColor: "transparent",
                   border: "none",
-                  color: "#FFFFFF",
-                  fontSize: "20px",
-                  fontWeight: 800,
-                  padding: "2px 6px 2px 0",
+                  color: "#161614",
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "19px",
+                  fontWeight: 600,
+                  padding: "2px 24px 2px 0",
                   cursor: "pointer",
                   outline: "none",
                 }}
               >
-                <option value="" style={{ backgroundColor: "#131A20", color: "#FFFFFF" }}>
-                  Todos os bairros e cidades ▾
-                </option>
+                <option value="">Todos os bairros e cidades</option>
                 {areaOptions.map((area) => (
-                  <option
-                    key={area}
-                    value={area}
-                    style={{ backgroundColor: "#131A20", color: "#FFFFFF" }}
-                  >
+                  <option key={area} value={area}>
                     {area}
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                size={16}
+                color="#5B584F"
+                strokeWidth={1.75}
+                style={{ position: "absolute", right: 0, pointerEvents: "none" }}
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -375,17 +393,17 @@ export function DirectoryExplorer({
             style={{
               display: "inline-flex",
               padding: "4px",
-              borderRadius: "12px",
-              backgroundColor: "#0B1014",
-              border: "1px solid rgba(148, 163, 184, 0.16)",
+              borderRadius: "10px",
+              backgroundColor: "#F0EFEA",
+              border: "1px solid #E4E1D8",
               gap: "4px",
             }}
           >
             {(
               [
-                { id: "split", label: "Mapa + Lista" },
-                { id: "map", label: "Só Mapa" },
-                { id: "list", label: "Só Lista" },
+                { id: "split", label: "Mapa e lista" },
+                { id: "map", label: "Mapa" },
+                { id: "list", label: "Lista" },
               ] as const
             ).map((opt) => (
               <button
@@ -393,15 +411,16 @@ export function DirectoryExplorer({
                 type="button"
                 onClick={() => setViewMode(opt.id)}
                 style={{
-                  padding: "7px 12px",
-                  borderRadius: "8px",
-                  border: "none",
-                  backgroundColor:
-                    viewMode === opt.id ? "#22C55E" : "transparent",
-                  color: viewMode === opt.id ? "#06120A" : "#94A3B8",
-                  fontWeight: 700,
+                  padding: "6px 12px",
+                  borderRadius: "7px",
+                  border: viewMode === opt.id ? "1px solid #E4E1D8" : "1px solid transparent",
+                  backgroundColor: viewMode === opt.id ? "#FFFFFF" : "transparent",
+                  color: viewMode === opt.id ? "#161614" : "#5B584F",
+                  fontWeight: viewMode === opt.id ? 600 : 500,
                   fontSize: "12px",
                   cursor: "pointer",
+                  transition:
+                    "background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1)",
                 }}
               >
                 {opt.label}
@@ -416,25 +435,25 @@ export function DirectoryExplorer({
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            padding: "12px 15px",
-            borderRadius: "14px",
-            backgroundColor: "#0B1014",
-            border: "1px solid rgba(148, 163, 184, 0.18)",
+            padding: "10px 14px",
+            borderRadius: "12px",
+            backgroundColor: "#F7F6F2",
+            border: "1px solid #D3CEC2",
           }}
         >
-          <span style={{ fontSize: "16px", color: "#22C55E" }}>🔍</span>
+          <Search size={16} color="#5B584F" strokeWidth={1.75} aria-hidden="true" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="O que você precisa hoje? (eletrônica, cabeleireiro, pedreiro, diarista, marceneiro...)"
+            placeholder="Buscar eletrônica, pedreiro, diarista, barbearia ou bairro"
             aria-label="Buscar profissional ou serviço"
             style={{
               flex: 1,
               backgroundColor: "transparent",
               border: "none",
-              color: "#F8FAFC",
-              fontSize: "15px",
+              color: "#161614",
+              fontSize: "14px",
               outline: "none",
             }}
           />
@@ -445,9 +464,10 @@ export function DirectoryExplorer({
               style={{
                 background: "transparent",
                 border: "none",
-                color: "#94A3B8",
+                color: "#5B584F",
                 cursor: "pointer",
-                fontSize: "13px",
+                fontSize: "12px",
+                fontWeight: 500,
               }}
             >
               Limpar
@@ -456,12 +476,12 @@ export function DirectoryExplorer({
         </div>
 
         {locationNotice && (
-          <div style={{ fontSize: "12px", color: "#5EEAD4", fontWeight: 600 }}>
+          <div style={{ fontSize: "13px", color: "#0F5E40", fontWeight: 500 }}>
             {locationNotice}
           </div>
         )}
 
-        {/* Categories Row — Indica+ Icon Tile Style */}
+        {/* Categories Row — Crisp lucide line icons + subtle color dots */}
         <div>
           <div
             style={{
@@ -471,9 +491,9 @@ export function DirectoryExplorer({
               marginBottom: "10px",
             }}
           >
-            <strong style={{ fontSize: "15px", color: "#FFFFFF" }}>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: "#161614" }}>
               Categorias
-            </strong>
+            </span>
             {selectedCategory && (
               <button
                 type="button"
@@ -481,9 +501,9 @@ export function DirectoryExplorer({
                 style={{
                   background: "transparent",
                   border: "none",
-                  color: "#22C55E",
+                  color: "#157F56",
                   fontSize: "12px",
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: "pointer",
                 }}
               >
@@ -495,35 +515,19 @@ export function DirectoryExplorer({
           <div
             style={{
               display: "flex",
-              gap: "10px",
+              gap: "8px",
               overflowX: "auto",
-              paddingBottom: "6px",
+              paddingBottom: "4px",
             }}
           >
             <button
               type="button"
               onClick={() => setSelectedCategory("")}
-              style={{
-                flex: "0 0 auto",
-                width: "84px",
-                padding: "11px 8px",
-                borderRadius: "14px",
-                border:
-                  selectedCategory === ""
-                    ? "1.5px solid #22C55E"
-                    : "1px solid rgba(148, 163, 184, 0.14)",
-                backgroundColor:
-                  selectedCategory === "" ? "rgba(34, 197, 94, 0.14)" : "#0E1419",
-                color: "#FFFFFF",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "6px",
-                cursor: "pointer",
-              }}
+              className="fs-cat-chip"
+              data-active={selectedCategory === ""}
             >
-              <span style={{ fontSize: "20px" }}>🗺️</span>
-              <span style={{ fontSize: "11px", fontWeight: 600 }}>Todos</span>
+              <Map size={15} strokeWidth={1.7} aria-hidden="true" />
+              <span>Todos</span>
             </button>
 
             {primaryCategories.map((cat) => {
@@ -532,38 +536,22 @@ export function DirectoryExplorer({
                 <button
                   key={cat.slug}
                   type="button"
-                  onClick={() =>
-                    setSelectedCategory(active ? "" : cat.slug)
-                  }
-                  style={{
-                    flex: "0 0 auto",
-                    width: "84px",
-                    padding: "11px 8px",
-                    borderRadius: "14px",
-                    border: active
-                      ? `1.5px solid ${cat.pinColor}`
-                      : "1px solid rgba(148, 163, 184, 0.14)",
-                    backgroundColor: active
-                      ? `${cat.pinColor}24`
-                      : "#0E1419",
-                    color: "#FFFFFF",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: "6px",
-                    cursor: "pointer",
-                  }}
+                  onClick={() => setSelectedCategory(active ? "" : cat.slug)}
+                  className="fs-cat-chip"
+                  data-active={active}
                 >
-                  <span style={{ fontSize: "20px" }}>{cat.emoji}</span>
                   <span
+                    aria-hidden="true"
                     style={{
-                      fontSize: "11px",
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
+                      width: "8px",
+                      height: "8px",
+                      borderRadius: "999px",
+                      backgroundColor: cat.pinColor,
+                      flexShrink: 0,
                     }}
-                  >
-                    {cat.shortLabel}
-                  </span>
+                  />
+                  <CategoryIcon slug={cat.slug} size={15} strokeWidth={1.65} />
+                  <span>{cat.shortLabel}</span>
                 </button>
               );
             })}
@@ -571,7 +559,7 @@ export function DirectoryExplorer({
         </div>
       </section>
 
-      {/* Interactive Map */}
+      {/* Interactive 3D MapLibre Map */}
       {viewMode !== "list" && (
         <section>
           <ProfessionalsMap
@@ -586,7 +574,7 @@ export function DirectoryExplorer({
         </section>
       )}
 
-      {/* Indica+ Style "Mais indicados do seu bairro" Cards */}
+      {/* Neighborhood Professionals List */}
       {viewMode !== "map" && (
         <section style={{ display: "grid", gap: "16px" }}>
           <div
@@ -599,22 +587,30 @@ export function DirectoryExplorer({
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: "22px", color: "#FFFFFF" }}>
-                Mais indicados{" "}
-                {selectedArea ? `em ${selectedArea}` : "no seu bairro"}
+              <h2
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "22px",
+                  fontWeight: 600,
+                  color: "#161614",
+                }}
+              >
+                Profissionais {selectedArea ? `em ${selectedArea}` : "no seu bairro"}
               </h2>
               <p
+                className="fs-tabular"
                 style={{
                   margin: "4px 0 0",
                   fontSize: "13px",
-                  color: "#94A3B8",
+                  color: "#5B584F",
                 }}
               >
                 {filteredBusinesses.length}{" "}
                 {filteredBusinesses.length === 1
                   ? "profissional encontrado"
                   : "profissionais encontrados"}{" "}
-                • Ordenado por destaque, proximidade e indicações de vizinhos
+                · Ordenado por destaque, proximidade e indicações
               </p>
             </div>
           </div>
@@ -623,18 +619,26 @@ export function DirectoryExplorer({
             <div
               style={{
                 padding: "36px 24px",
-                borderRadius: "18px",
-                border: "1px solid rgba(148, 163, 184, 0.16)",
-                backgroundColor: "#131A20",
+                borderRadius: "16px",
+                border: "1px solid #E4E1D8",
+                backgroundColor: "#FFFFFF",
                 textAlign: "center",
               }}
             >
-              <h3 style={{ margin: "0 0 8px", fontSize: "19px", color: "#FFFFFF" }}>
-                Ainda não temos profissionais cadastrados com esse filtro
+              <h3
+                style={{
+                  margin: "0 0 8px",
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "18px",
+                  fontWeight: 600,
+                  color: "#161614",
+                }}
+              >
+                Nenhum profissional encontrado com esse filtro
               </h3>
-              <p style={{ margin: "0 0 18px", fontSize: "14px", color: "#94A3B8" }}>
-                Você trabalha nessa área ou região? Cadastre seu estabelecimento
-                agora e seja o primeiro indicado no mapa do seu bairro!
+              <p style={{ margin: "0 0 20px", fontSize: "14px", color: "#5B584F" }}>
+                Trabalha nessa área ou região? Cadastre seu perfil grátis e
+                apareça no mapa do seu bairro.
               </p>
               <Link
                 href="/admin"
@@ -642,23 +646,23 @@ export function DirectoryExplorer({
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "8px",
-                  padding: "11px 20px",
+                  padding: "10px 18px",
                   borderRadius: "10px",
-                  backgroundColor: "#22C55E",
-                  color: "#06120A",
-                  fontWeight: 800,
+                  backgroundColor: "#157F56",
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   fontSize: "14px",
                   textDecoration: "none",
                 }}
               >
-                Cadastrar meu estabelecimento no mapa
+                Cadastrar meu negócio grátis
               </Link>
             </div>
           ) : (
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
+                gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 310px), 1fr))",
                 gap: "16px",
               }}
             >
@@ -680,7 +684,7 @@ export function DirectoryExplorer({
                 const whatsappDigits = formatWhatsAppDigits(biz.phone);
                 const locationLabel = [biz.neighborhood, biz.city]
                   .filter(Boolean)
-                  .join(" • ");
+                  .join(" · ");
                 const canQuote =
                   Boolean(whatsappDigits) &&
                   (biz.service_mode === "quote" || biz.service_mode === "both");
@@ -689,27 +693,11 @@ export function DirectoryExplorer({
                   <article
                     key={biz.slug}
                     onClick={() => setSelectedSlug(biz.slug)}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      gap: "14px",
-                      padding: "20px",
-                      borderRadius: "18px",
-                      backgroundColor: "#131A20",
-                      border: isSelected
-                        ? "1.5px solid #22C55E"
-                        : isFeatured
-                          ? "1px solid rgba(245, 158, 11, 0.45)"
-                          : "1px solid rgba(148, 163, 184, 0.14)",
-                      boxShadow: isFeatured
-                        ? "0 8px 24px rgba(245, 158, 11, 0.08)"
-                        : "none",
-                      cursor: "pointer",
-                    }}
+                    className="fs-dir-card"
+                    data-selected={isSelected}
                   >
-                    <div style={{ display: "grid", gap: "10px" }}>
-                      {/* Badges + Rating row */}
+                    <div style={{ display: "grid", gap: "12px" }}>
+                      {/* Badges + Distance row */}
                       <div
                         style={{
                           display: "flex",
@@ -719,82 +707,84 @@ export function DirectoryExplorer({
                           flexWrap: "wrap",
                         }}
                       >
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                          {isFeatured ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                          {isFeatured || isIndicated ? (
                             <span
                               style={{
-                                fontSize: "10px",
-                                fontWeight: 800,
-                                letterSpacing: "0.05em",
-                                padding: "4px 8px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                padding: "3px 8px",
                                 borderRadius: "6px",
-                                backgroundColor: "rgba(245, 158, 11, 0.18)",
-                                color: "#FBBF24",
+                                backgroundColor: "#FEF6E7",
+                                border: "1px solid #F3DFB5",
+                                color: "#B45309",
                               }}
                               title="Espaço impulsionado pelo estabelecimento"
                             >
-                              ★ DESTAQUE • PATROCINADO
-                            </span>
-                          ) : isIndicated ? (
-                            <span
-                              style={{
-                                fontSize: "10px",
-                                fontWeight: 800,
-                                letterSpacing: "0.05em",
-                                padding: "4px 8px",
-                                borderRadius: "6px",
-                                backgroundColor: "rgba(59, 130, 246, 0.18)",
-                                color: "#60A5FA",
-                              }}
-                              title="Espaço impulsionado pelo estabelecimento"
-                            >
-                              DESTAQUE • PATROCINADO
+                              Patrocinado
                             </span>
                           ) : null}
 
                           {(biz.indications_count ?? 0) > 0 ? (
                             <span
+                              className="fs-tabular"
                               style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
                                 fontSize: "11px",
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 padding: "3px 8px",
                                 borderRadius: "6px",
-                                backgroundColor: "rgba(34, 197, 94, 0.16)",
-                                color: "#4ADE80",
+                                backgroundColor: "#EAF5F0",
+                                border: "1px solid #C7E5D8",
+                                color: "#0F5E40",
                               }}
                             >
-                              👍 INDICADO POR VIZINHOS • ★ {(biz.rating_avg || 5).toFixed(1)} ({biz.indications_count})
+                              <Star size={11} fill="#B45309" color="#B45309" strokeWidth={1.5} />
+                              {(biz.rating_avg || 5).toFixed(1)} · {biz.indications_count}{" "}
+                              {biz.indications_count === 1 ? "vizinho" : "vizinhos"}
                             </span>
                           ) : !isFeatured && !isIndicated ? (
                             <span
                               style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "5px",
                                 fontSize: "11px",
-                                fontWeight: 700,
+                                fontWeight: 500,
                                 padding: "3px 8px",
                                 borderRadius: "6px",
-                                backgroundColor: "rgba(148, 163, 184, 0.12)",
-                                color: "#CBD5E1",
+                                backgroundColor: "#F0EFEA",
+                                color: "#5B584F",
                               }}
                             >
-                              {catMeta?.emoji} {catMeta?.label ?? biz.business_category}
+                              <CategoryIcon slug={catSlug} size={12} strokeWidth={1.7} />
+                              {catMeta?.label ?? biz.business_category}
                             </span>
                           ) : null}
                         </div>
 
                         {distanceKm !== null && (
                           <span
+                            className="fs-tabular"
                             style={{
-                              fontSize: "11px",
-                              fontWeight: 700,
-                              color: "#38BDF8",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              fontSize: "12px",
+                              fontWeight: 500,
+                              color: "#5B584F",
+                              fontFamily: "var(--fs-font-mono)",
                             }}
                           >
-                            📍 {formatDistance(distanceKm)}
+                            <MapPin size={12} color="#157F56" strokeWidth={1.8} />
+                            {formatDistance(distanceKm)}
                           </span>
                         )}
                       </div>
 
-                      {/* Name + Specialty + Avatar badge */}
+                      {/* Name + Specialty + Avatar */}
                       <div
                         style={{
                           display: "flex",
@@ -807,9 +797,11 @@ export function DirectoryExplorer({
                           <h3
                             style={{
                               margin: "0 0 4px",
-                              fontSize: "19px",
-                              fontWeight: 800,
-                              color: "#FFFFFF",
+                              fontFamily: "var(--fs-font-display)",
+                              fontSize: "18px",
+                              fontWeight: 600,
+                              color: "#161614",
+                              lineHeight: 1.25,
                             }}
                           >
                             {biz.display_name}
@@ -818,27 +810,27 @@ export function DirectoryExplorer({
                             style={{
                               margin: 0,
                               fontSize: "13px",
-                              color: "#94A3B8",
-                              fontWeight: 500,
+                              color: "#5B584F",
+                              fontWeight: 400,
                             }}
                           >
-                            {catMeta?.emoji} {catMeta?.label ?? biz.business_category}
-                            {locationLabel ? ` • ${locationLabel}` : ""}
+                            {catMeta?.label ?? biz.business_category}
+                            {locationLabel ? ` · ${locationLabel}` : ""}
                           </p>
                         </div>
 
                         <div
                           style={{
-                            width: "56px",
-                            height: "56px",
-                            borderRadius: "14px",
+                            width: "48px",
+                            height: "48px",
+                            borderRadius: "10px",
                             overflow: "hidden",
-                            backgroundColor: `${catMeta?.pinColor ?? biz.brand_primary}24`,
-                            border: `1px solid ${catMeta?.pinColor ?? biz.brand_primary}55`,
+                            backgroundColor: "#F0EFEA",
+                            border: "1px solid #E4E1D8",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            fontSize: "24px",
+                            color: catMeta?.pinColor ?? "#157F56",
                             flexShrink: 0,
                           }}
                         >
@@ -849,7 +841,7 @@ export function DirectoryExplorer({
                               style={{ width: "100%", height: "100%", objectFit: "cover" }}
                             />
                           ) : (
-                            catMeta?.emoji ?? "📍"
+                            <CategoryIcon slug={catSlug} size={20} strokeWidth={1.65} />
                           )}
                         </div>
                       </div>
@@ -860,7 +852,7 @@ export function DirectoryExplorer({
                           style={{
                             display: "grid",
                             gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                            gap: "6px",
+                            gap: "8px",
                           }}
                         >
                           {biz.gallery_photos!.slice(0, 3).map((src, idx) => (
@@ -873,33 +865,39 @@ export function DirectoryExplorer({
                               }}
                               style={{
                                 padding: 0,
-                                border: "1px solid rgba(148, 163, 184, 0.18)",
+                                border: "1px solid #E4E1D8",
                                 borderRadius: "8px",
                                 overflow: "hidden",
                                 aspectRatio: "4 / 3",
-                                backgroundColor: "#0B1014",
+                                backgroundColor: "#F0EFEA",
                                 cursor: "pointer",
                               }}
                             >
                               <img
                                 src={src}
                                 alt={`Trabalho de ${biz.display_name} ${idx + 1}`}
-                                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                style={{
+                                  width: "100%",
+                                  height: "100%",
+                                  objectFit: "cover",
+                                  display: "block",
+                                }}
                               />
                             </button>
                           ))}
                         </div>
                       )}
 
-                      {/* Highlight quote (Indica+ signature touch) or description */}
+                      {/* Highlight quote (no italic slop) or description */}
                       {biz.highlight_quote ? (
                         <p
                           style={{
                             margin: 0,
+                            paddingLeft: "10px",
+                            borderLeft: "2px solid #C7E5D8",
                             fontSize: "13px",
-                            fontStyle: "italic",
-                            color: "#CBD5E1",
-                            lineHeight: 1.45,
+                            color: "#3E3C36",
+                            lineHeight: 1.5,
                           }}
                         >
                           &ldquo;{biz.highlight_quote}&rdquo;
@@ -909,59 +907,67 @@ export function DirectoryExplorer({
                           style={{
                             margin: 0,
                             fontSize: "13px",
-                            color: "#94A3B8",
+                            color: "#5B584F",
                             lineHeight: 1.5,
                           }}
                         >
                           {biz.description ??
-                            "Profissional disponível no seu bairro com atendimento rápido."}
+                            "Profissional disponível no seu bairro com atendimento direto."}
                         </p>
                       )}
 
-                      {/* Practical local hiring signals (beats Google Maps) */}
+                      {/* Practical local hiring signals */}
                       <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                         {biz.available_this_week !== false && (
                           <span
                             style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
                               fontSize: "11px",
-                              fontWeight: 600,
-                              color: "#4ADE80",
-                              backgroundColor: "rgba(34, 197, 94, 0.1)",
-                              border: "1px solid rgba(34, 197, 94, 0.25)",
+                              fontWeight: 500,
+                              color: "#0F5E40",
+                              backgroundColor: "#EAF5F0",
+                              border: "1px solid #C7E5D8",
                               padding: "3px 8px",
-                              borderRadius: "999px",
+                              borderRadius: "6px",
                             }}
                           >
-                            ✓ Disponível esta semana
+                            <Check size={11} strokeWidth={2} />
+                            Disponível esta semana
                           </span>
                         )}
                         {biz.visit_fee_label && (
                           <span
                             style={{
                               fontSize: "11px",
-                              fontWeight: 600,
-                              color: "#38BDF8",
-                              backgroundColor: "rgba(56, 189, 248, 0.1)",
-                              border: "1px solid rgba(56, 189, 248, 0.25)",
+                              fontWeight: 500,
+                              color: "#3E3C36",
+                              backgroundColor: "#F0EFEA",
+                              border: "1px solid #E4E1D8",
                               padding: "3px 8px",
-                              borderRadius: "999px",
+                              borderRadius: "6px",
                             }}
                           >
-                            💬 {biz.visit_fee_label}
+                            {biz.visit_fee_label}
                           </span>
                         )}
                         {biz.hide_exact_address && (
                           <span
                             style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
                               fontSize: "11px",
-                              color: "#94A3B8",
-                              backgroundColor: "#0B1014",
-                              border: "1px solid rgba(148, 163, 184, 0.14)",
+                              color: "#5B584F",
+                              backgroundColor: "#F7F6F2",
+                              border: "1px solid #E4E1D8",
                               padding: "3px 8px",
-                              borderRadius: "999px",
+                              borderRadius: "6px",
                             }}
                           >
-                            🛡️ Atende em domicílio
+                            <Shield size={11} strokeWidth={1.75} />
+                            Atende em domicílio
                           </span>
                         )}
                         {(biz.service_neighborhoods ?? []).slice(0, 3).map((nb) => (
@@ -969,11 +975,11 @@ export function DirectoryExplorer({
                             key={nb}
                             style={{
                               fontSize: "11px",
-                              color: "#94A3B8",
-                              backgroundColor: "#0B1014",
-                              border: "1px solid rgba(148, 163, 184, 0.14)",
+                              color: "#5B584F",
+                              backgroundColor: "#F7F6F2",
+                              border: "1px solid #E4E1D8",
                               padding: "3px 8px",
-                              borderRadius: "999px",
+                              borderRadius: "6px",
                             }}
                           >
                             {nb}
@@ -990,7 +996,7 @@ export function DirectoryExplorer({
                         gap: "8px",
                         flexWrap: "wrap",
                         paddingTop: "12px",
-                        borderTop: "1px solid rgba(148, 163, 184, 0.1)",
+                        borderTop: "1px solid #F0EFEA",
                       }}
                     >
                       <Link
@@ -999,18 +1005,18 @@ export function DirectoryExplorer({
                         style={{
                           flex: "1 1 120px",
                           textAlign: "center",
-                          padding: "10px 14px",
-                          borderRadius: "10px",
-                          backgroundColor: "#22C55E",
-                          color: "#06120A",
-                          fontWeight: 800,
+                          padding: "9px 14px",
+                          borderRadius: "8px",
+                          backgroundColor: "#157F56",
+                          color: "#FFFFFF",
+                          fontWeight: 600,
                           fontSize: "13px",
                           textDecoration: "none",
                         }}
                       >
                         {biz.service_mode === "quote"
-                          ? "Ver Perfil"
-                          : "Ver Perfil / Agendar"}
+                          ? "Ver perfil"
+                          : "Ver perfil e agenda"}
                       </Link>
 
                       {canQuote && (
@@ -1021,17 +1027,21 @@ export function DirectoryExplorer({
                             setQuoteTarget(biz);
                           }}
                           style={{
-                            padding: "10px 12px",
-                            borderRadius: "10px",
-                            border: "1px solid rgba(34, 197, 94, 0.35)",
-                            backgroundColor: "rgba(34, 197, 94, 0.1)",
-                            color: "#4ADE80",
-                            fontWeight: 700,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            padding: "9px 12px",
+                            borderRadius: "8px",
+                            border: "1px solid #C7E5D8",
+                            backgroundColor: "#EAF5F0",
+                            color: "#0F5E40",
+                            fontWeight: 600,
                             fontSize: "12px",
                             cursor: "pointer",
                           }}
                         >
-                          💬 Orçamento
+                          <MessageCircle size={14} strokeWidth={1.75} />
+                          Orçamento
                         </button>
                       )}
 
@@ -1043,18 +1053,22 @@ export function DirectoryExplorer({
                           setIndFeedback(null);
                         }}
                         style={{
-                          padding: "10px 11px",
-                          borderRadius: "10px",
-                          border: "1px solid rgba(148, 163, 184, 0.2)",
-                          backgroundColor: "#0B1014",
-                          color: "#CBD5E1",
-                          fontWeight: 600,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px",
+                          padding: "9px 11px",
+                          borderRadius: "8px",
+                          border: "1px solid #E4E1D8",
+                          backgroundColor: "#FFFFFF",
+                          color: "#3E3C36",
+                          fontWeight: 500,
                           fontSize: "12px",
                           cursor: "pointer",
                         }}
                         title="Indicar este profissional para vizinhos"
                       >
-                        👍 Indicar
+                        <ThumbsUp size={13} strokeWidth={1.75} />
+                        Indicar
                       </button>
 
                       <button
@@ -1065,18 +1079,20 @@ export function DirectoryExplorer({
                           setReportFeedback(null);
                         }}
                         style={{
-                          padding: "10px 9px",
-                          borderRadius: "10px",
-                          border: "1px solid rgba(148, 163, 184, 0.14)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: "9px",
+                          borderRadius: "8px",
+                          border: "1px solid transparent",
                           backgroundColor: "transparent",
-                          color: "#64748B",
-                          fontSize: "12px",
+                          color: "#858075",
                           cursor: "pointer",
                         }}
                         title="Denunciar perfil ou avaliação irregular"
                         aria-label={`Denunciar ${biz.display_name}`}
                       >
-                        🚩
+                        <Flag size={14} strokeWidth={1.65} />
                       </button>
                     </div>
                   </article>
@@ -1087,7 +1103,7 @@ export function DirectoryExplorer({
         </section>
       )}
 
-      {/* Modal: Indicar Profissional (Prova Social de Vizinhos) */}
+      {/* Modal: Indicar Profissional */}
       {indicateTarget && (
         <div
           role="dialog"
@@ -1096,7 +1112,7 @@ export function DirectoryExplorer({
             position: "fixed",
             inset: 0,
             zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.72)",
+            backgroundColor: "rgba(22, 22, 20, 0.56)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1109,65 +1125,79 @@ export function DirectoryExplorer({
             style={{
               width: "100%",
               maxWidth: "440px",
-              borderRadius: "20px",
-              backgroundColor: "#131A20",
-              border: "1px solid rgba(148, 163, 184, 0.22)",
-              padding: "22px",
-              color: "#F8FAFC",
+              borderRadius: "16px",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E1D8",
+              padding: "24px",
+              color: "#161614",
+              boxShadow: "0 20px 48px rgba(22, 22, 20, 0.18)",
               display: "grid",
-              gap: "14px",
+              gap: "16px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0, fontSize: "18px" }}>
-                👍 Indicar {indicateTarget.display_name}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "18px",
+                  fontWeight: 600,
+                }}
+              >
+                Indicar {indicateTarget.display_name}
               </h3>
               <button
                 type="button"
                 onClick={() => setIndicateTarget(null)}
+                aria-label="Fechar"
                 style={{
                   background: "transparent",
                   border: "none",
-                  color: "#94A3B8",
-                  fontSize: "18px",
+                  color: "#5B584F",
                   cursor: "pointer",
+                  padding: "4px",
                 }}
               >
-                ✕
+                <X size={18} strokeWidth={1.75} />
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: "13px", color: "#94A3B8" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "#5B584F", lineHeight: 1.5 }}>
               Sua indicação ajuda vizinhos do bairro a encontrarem profissionais de confiança.
             </p>
 
             <form onSubmit={handleSubmitIndication} style={{ display: "grid", gap: "12px" }}>
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#CBD5E1", marginBottom: "6px" }}>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: 500, color: "#5B584F", marginBottom: "6px" }}>
                   Sua nota
                 </label>
-                <div style={{ display: "flex", gap: "6px" }}>
+                <div style={{ display: "flex", gap: "4px" }}>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
                       key={star}
                       type="button"
                       onClick={() => setIndRating(star)}
+                      aria-label={`${star} estrelas`}
                       style={{
-                        fontSize: "22px",
                         background: "transparent",
                         border: "none",
                         cursor: "pointer",
-                        color: star <= indRating ? "#FBBF24" : "#334155",
+                        padding: "4px",
                       }}
                     >
-                      ★
+                      <Star
+                        size={22}
+                        fill={star <= indRating ? "#B45309" : "transparent"}
+                        color={star <= indRating ? "#B45309" : "#D3CEC2"}
+                        strokeWidth={1.65}
+                      />
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: "12px", color: "#CBD5E1", marginBottom: "6px" }}>
-                  O que você mais elogia? (opcional)
+                <label style={{ display: "block", fontSize: "12px", fontWeight: 500, color: "#5B584F", marginBottom: "6px" }}>
+                  O que você mais elogia (opcional)
                 </label>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                   {REVIEW_PRAISE_TAGS.map((tag) => {
@@ -1184,21 +1214,20 @@ export function DirectoryExplorer({
                           )
                         }
                         style={{
-                          padding: "6px 10px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          padding: "5px 10px",
                           borderRadius: "999px",
-                          border: active
-                            ? "1.5px solid #22C55E"
-                            : "1px solid rgba(148, 163, 184, 0.24)",
-                          backgroundColor: active
-                            ? "rgba(34, 197, 94, 0.16)"
-                            : "#0B1014",
-                          color: active ? "#4ADE80" : "#CBD5E1",
-                          fontSize: "11px",
-                          fontWeight: 700,
+                          border: active ? "1px solid #157F56" : "1px solid #E4E1D8",
+                          backgroundColor: active ? "#EAF5F0" : "#F7F6F2",
+                          color: active ? "#0F5E40" : "#5B584F",
+                          fontSize: "12px",
+                          fontWeight: active ? 600 : 500,
                           cursor: "pointer",
                         }}
                       >
-                        {active ? "✓ " : ""}
+                        {active && <Check size={12} strokeWidth={2} />}
                         {tag}
                       </button>
                     );
@@ -1212,15 +1241,8 @@ export function DirectoryExplorer({
                 minLength={2}
                 value={indName}
                 onChange={(e) => setIndName(e.target.value)}
-                placeholder="Seu nome (ex.: Carlos M.)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                placeholder="Seu nome"
+                className="fs-dir-input"
               />
 
               <div>
@@ -1229,20 +1251,22 @@ export function DirectoryExplorer({
                   required
                   value={indPhone}
                   onChange={(e) => setIndPhone(e.target.value)}
-                  placeholder="Seu WhatsApp com DDD (ex.: 85 99999-0000)"
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "11px 13px",
-                    borderRadius: "10px",
-                    border: "1px solid rgba(148, 163, 184, 0.22)",
-                    backgroundColor: "#0B1014",
-                    color: "#FFFFFF",
-                    fontSize: "14px",
-                  }}
+                  placeholder="Seu WhatsApp com DDD"
+                  className="fs-dir-input"
                 />
-                <span style={{ display: "block", fontSize: "11px", color: "#94A3B8", marginTop: "4px" }}>
-                  🔒 Usado apenas como antifraude (1 indicação por número). Nunca aparece publicamente e não enviamos spam.
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    fontSize: "11px",
+                    color: "#858075",
+                    marginTop: "6px",
+                    lineHeight: 1.4,
+                  }}
+                >
+                  <Lock size={11} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+                  Usado apenas como antifraude (1 indicação por número). Nunca fica público.
                 </span>
               </div>
 
@@ -1251,34 +1275,20 @@ export function DirectoryExplorer({
                 value={indNeighborhood}
                 onChange={(e) => setIndNeighborhood(e.target.value)}
                 placeholder="Seu bairro (opcional)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                className="fs-dir-input"
               />
 
               <textarea
                 rows={2}
                 value={indComment}
                 onChange={(e) => setIndComment(e.target.value)}
-                placeholder="Comentário curto (ex.: Trabalho impecável e pontual!)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                  resize: "none",
-                }}
+                placeholder="Comentário curto sobre o atendimento"
+                className="fs-dir-input"
+                style={{ resize: "none" }}
               />
 
               {indFeedback && (
-                <div style={{ fontSize: "13px", color: "#4ADE80", fontWeight: 600 }}>
+                <div style={{ fontSize: "13px", color: "#0F5E40", fontWeight: 500 }}>
                   {indFeedback}
                 </div>
               )}
@@ -1287,17 +1297,17 @@ export function DirectoryExplorer({
                 type="submit"
                 disabled={indSubmitting}
                 style={{
-                  padding: "12px",
+                  padding: "11px 16px",
                   borderRadius: "10px",
                   border: "none",
-                  backgroundColor: "#22C55E",
-                  color: "#06120A",
-                  fontWeight: 800,
+                  backgroundColor: "#157F56",
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   fontSize: "14px",
                   cursor: indSubmitting ? "wait" : "pointer",
                 }}
               >
-                {indSubmitting ? "Enviando..." : "Confirmar Indicação"}
+                {indSubmitting ? "Enviando..." : "Confirmar indicação"}
               </button>
             </form>
           </div>
@@ -1313,7 +1323,7 @@ export function DirectoryExplorer({
             position: "fixed",
             inset: 0,
             zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.72)",
+            backgroundColor: "rgba(22, 22, 20, 0.56)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1326,70 +1336,65 @@ export function DirectoryExplorer({
             style={{
               width: "100%",
               maxWidth: "440px",
-              borderRadius: "20px",
-              backgroundColor: "#131A20",
-              border: "1px solid rgba(34, 197, 94, 0.35)",
-              padding: "22px",
-              color: "#F8FAFC",
+              borderRadius: "16px",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E1D8",
+              padding: "24px",
+              color: "#161614",
+              boxShadow: "0 20px 48px rgba(22, 22, 20, 0.18)",
               display: "grid",
-              gap: "14px",
+              gap: "16px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0, fontSize: "18px" }}>
-                💬 Orçamento Rápido — {quoteTarget.display_name}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "18px",
+                  fontWeight: 600,
+                }}
+              >
+                Orçamento — {quoteTarget.display_name}
               </h3>
               <button
                 type="button"
                 onClick={() => setQuoteTarget(null)}
+                aria-label="Fechar"
                 style={{
                   background: "transparent",
                   border: "none",
-                  color: "#94A3B8",
-                  fontSize: "18px",
+                  color: "#5B584F",
                   cursor: "pointer",
+                  padding: "4px",
                 }}
               >
-                ✕
+                <X size={18} strokeWidth={1.75} />
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: "13px", color: "#94A3B8" }}>
-              Responda 3 itens rápidos para receber um orçamento mais preciso direto no WhatsApp:
+            <p style={{ margin: 0, fontSize: "13px", color: "#5B584F", lineHeight: 1.5 }}>
+              Informe 3 detalhes para abrir a conversa já organizada no WhatsApp.
             </p>
-            <form onSubmit={handleSendWhatsAppQuote} style={{ display: "grid", gap: "10px" }}>
+            <form onSubmit={handleSendWhatsAppQuote} style={{ display: "grid", gap: "12px" }}>
               <input
                 type="text"
                 required
                 value={quoteNeighborhood}
                 onChange={(e) => setQuoteNeighborhood(e.target.value)}
-                placeholder="1. Qual é o seu bairro?"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                placeholder="Seu bairro"
+                className="fs-dir-input"
               />
               <textarea
                 rows={3}
                 required
                 value={quoteText}
                 onChange={(e) => setQuoteText(e.target.value)}
-                placeholder="2. O que você precisa? (ex.: TV Samsung 50'' sem imagem / trocar 3 tomadas / assentar piso)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                  resize: "none",
-                }}
+                placeholder="Descreva o serviço ou defeito"
+                className="fs-dir-input"
+                style={{ resize: "none" }}
               />
-              <label style={{ fontSize: "13px", color: "#CBD5E1", display: "grid", gap: "6px" }}>
-                3. Precisa de visita ou retirada em domicílio?
+              <div style={{ fontSize: "13px", color: "#5B584F", display: "grid", gap: "8px" }}>
+                <span>Precisa de visita ou retirada em domicílio?</span>
                 <div style={{ display: "flex", gap: "8px" }}>
                   {(["sim", "nao"] as const).map((opt) => (
                     <button
@@ -1398,18 +1403,16 @@ export function DirectoryExplorer({
                       onClick={() => setQuoteNeedsVisit(opt)}
                       style={{
                         flex: 1,
-                        padding: "9px",
-                        borderRadius: "9px",
+                        padding: "9px 10px",
+                        borderRadius: "8px",
                         border:
                           quoteNeedsVisit === opt
-                            ? "1.5px solid #22C55E"
-                            : "1px solid rgba(148, 163, 184, 0.22)",
+                            ? "1px solid #157F56"
+                            : "1px solid #E4E1D8",
                         backgroundColor:
-                          quoteNeedsVisit === opt
-                            ? "rgba(34, 197, 94, 0.16)"
-                            : "#0B1014",
-                        color: "#FFFFFF",
-                        fontWeight: 700,
+                          quoteNeedsVisit === opt ? "#EAF5F0" : "#F7F6F2",
+                        color: quoteNeedsVisit === opt ? "#0F5E40" : "#3E3C36",
+                        fontWeight: 600,
                         fontSize: "13px",
                         cursor: "pointer",
                       }}
@@ -1418,31 +1421,37 @@ export function DirectoryExplorer({
                     </button>
                   ))}
                 </div>
-              </label>
+              </div>
               <button
                 type="submit"
                 style={{
-                  padding: "12px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  padding: "11px 16px",
                   borderRadius: "10px",
                   border: "none",
-                  backgroundColor: "#22C55E",
-                  color: "#06120A",
-                  fontWeight: 800,
+                  backgroundColor: "#157F56",
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   fontSize: "14px",
                   cursor: "pointer",
                 }}
               >
-                Enviar orçamento no WhatsApp agora
+                <MessageCircle size={16} strokeWidth={1.75} />
+                Enviar orçamento no WhatsApp
               </button>
-              <p style={{ margin: 0, fontSize: "11px", color: "#64748B", lineHeight: 1.45 }}>
-                Aviso: o FlowSyncApps apenas conecta você ao profissional. Negociação, execução e pagamento são combinados diretamente com o prestador.
+              <p style={{ margin: 0, fontSize: "11px", color: "#858075", lineHeight: 1.45 }}>
+                O FlowSyncApps apenas conecta você ao profissional. Negociação,
+                execução e pagamento são combinados diretamente com o prestador.
               </p>
             </form>
           </div>
         </div>
       )}
 
-      {/* Modal: Denunciar Perfil / Avaliação (CDC / Trust & Safety) */}
+      {/* Modal: Denunciar Perfil / Avaliação */}
       {reportTarget && (
         <div
           role="dialog"
@@ -1451,7 +1460,7 @@ export function DirectoryExplorer({
             position: "fixed",
             inset: 0,
             zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.72)",
+            backgroundColor: "rgba(22, 22, 20, 0.56)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1464,39 +1473,41 @@ export function DirectoryExplorer({
             style={{
               width: "100%",
               maxWidth: "430px",
-              borderRadius: "20px",
-              backgroundColor: "#131A20",
-              border: "1px solid rgba(239, 68, 68, 0.35)",
-              padding: "22px",
-              color: "#F8FAFC",
+              borderRadius: "16px",
+              backgroundColor: "#FFFFFF",
+              border: "1px solid #E4E1D8",
+              padding: "24px",
+              color: "#161614",
+              boxShadow: "0 20px 48px rgba(22, 22, 20, 0.18)",
               display: "grid",
-              gap: "12px",
+              gap: "14px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ margin: 0, fontSize: "17px" }}>
-                🚩 Denunciar — {reportTarget.display_name}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "17px",
+                  fontWeight: 600,
+                }}
+              >
+                Denunciar — {reportTarget.display_name}
               </h3>
               <button
                 type="button"
                 onClick={() => setReportTarget(null)}
-                style={{ background: "transparent", border: "none", color: "#94A3B8", fontSize: "18px", cursor: "pointer" }}
+                aria-label="Fechar"
+                style={{ background: "transparent", border: "none", color: "#5B584F", cursor: "pointer", padding: "4px" }}
               >
-                ✕
+                <X size={18} strokeWidth={1.75} />
               </button>
             </div>
-            <form onSubmit={handleSubmitReport} style={{ display: "grid", gap: "10px" }}>
+            <form onSubmit={handleSubmitReport} style={{ display: "grid", gap: "12px" }}>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value as ReportReason)}
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                className="fs-dir-input"
               >
                 <option value="wrong_info">Telefone ou dados incorretos</option>
                 <option value="fake_review">Suspeita de indicação falsa</option>
@@ -1508,19 +1519,12 @@ export function DirectoryExplorer({
                 rows={3}
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
-                placeholder="Descreva rapidamente o que aconteceu (opcional)..."
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                  resize: "none",
-                }}
+                placeholder="Descreva o ocorrido (opcional)"
+                className="fs-dir-input"
+                style={{ resize: "none" }}
               />
               {reportFeedback && (
-                <div style={{ fontSize: "13px", color: "#4ADE80", fontWeight: 600 }}>
+                <div style={{ fontSize: "13px", color: "#0F5E40", fontWeight: 500 }}>
                   {reportFeedback}
                 </div>
               )}
@@ -1528,12 +1532,12 @@ export function DirectoryExplorer({
                 type="submit"
                 disabled={reportSubmitting}
                 style={{
-                  padding: "11px",
+                  padding: "11px 16px",
                   borderRadius: "10px",
                   border: "none",
-                  backgroundColor: "#EF4444",
+                  backgroundColor: "#B91C1C",
                   color: "#FFFFFF",
-                  fontWeight: 700,
+                  fontWeight: 600,
                   fontSize: "14px",
                   cursor: reportSubmitting ? "wait" : "pointer",
                 }}
@@ -1555,7 +1559,7 @@ export function DirectoryExplorer({
             position: "fixed",
             inset: 0,
             zIndex: 1100,
-            backgroundColor: "rgba(0, 0, 0, 0.88)",
+            backgroundColor: "rgba(22, 22, 20, 0.86)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1568,19 +1572,19 @@ export function DirectoryExplorer({
             style={{
               maxWidth: "100%",
               maxHeight: "88vh",
-              borderRadius: "14px",
+              borderRadius: "12px",
               objectFit: "contain",
             }}
           />
         </div>
       )}
 
-      {/* Platform transparency & legal disclaimer + /termos & /privacidade */}
+      {/* Platform transparency & legal disclaimer */}
       <div
         style={{
-          margin: "4px 0 0",
+          margin: "8px 0 0",
           fontSize: "12px",
-          color: "#64748B",
+          color: "#858075",
           lineHeight: 1.55,
           textAlign: "center",
           display: "grid",
@@ -1588,20 +1592,22 @@ export function DirectoryExplorer({
         }}
       >
         <p style={{ margin: 0 }}>
-          Transparência: perfis com etiqueta <strong>Patrocinado</strong> são espaços de destaque contratados. O selo{" "}
-          <strong>Indicado por vizinhos</strong> vem exclusivamente de avaliações verificadas por telefone. O FlowSyncApps atua como guia de descoberta local — negociação e pagamento ocorrem diretamente com o profissional.
+          Perfis com etiqueta <strong style={{ color: "#5B584F" }}>Patrocinado</strong>{" "}
+          são espaços de destaque contratados. Avaliações vêm de clientes
+          verificados por telefone ou recibo digital. Negociação e pagamento
+          ocorrem diretamente com o profissional.
         </p>
         <div style={{ display: "flex", justifyContent: "center", gap: "16px", flexWrap: "wrap" }}>
-          <Link href="/termos" style={{ color: "#94A3B8", textDecoration: "underline" }}>
-            Termos de Uso
+          <Link href="/termos" style={{ color: "#5B584F", textDecoration: "underline" }}>
+            Termos de uso
           </Link>
-          <Link href="/privacidade" style={{ color: "#94A3B8", textDecoration: "underline" }}>
-            Política de Privacidade (LGPD)
+          <Link href="/privacidade" style={{ color: "#5B584F", textDecoration: "underline" }}>
+            Política de privacidade (LGPD)
           </Link>
         </div>
       </div>
 
-      {/* Consumer-First Native PWA Bottom Bar (Mapa • Indicados • Sou Profissional) */}
+      {/* Consumer-First Native PWA Bottom Bar — Light frosted cartographic bar */}
       <nav
         aria-label="Menu inferior do aplicativo"
         style={{
@@ -1610,9 +1616,9 @@ export function DirectoryExplorer({
           left: 0,
           right: 0,
           zIndex: 650,
-          backgroundColor: "rgba(11, 16, 20, 0.96)",
+          backgroundColor: "rgba(255, 255, 255, 0.94)",
           backdropFilter: "blur(12px)",
-          borderTop: "1px solid rgba(148, 163, 184, 0.16)",
+          borderTop: "1px solid #E4E1D8",
           padding: "8px 12px max(8px, env(safe-area-inset-bottom))",
         }}
       >
@@ -1636,20 +1642,18 @@ export function DirectoryExplorer({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: "3px",
+              gap: "4px",
               padding: "6px 4px",
               borderRadius: "10px",
               border: "none",
               cursor: "pointer",
-              color: !onlyIndicated ? "#22C55E" : "#CBD5E1",
-              backgroundColor: !onlyIndicated
-                ? "rgba(34, 197, 94, 0.14)"
-                : "transparent",
+              color: !onlyIndicated ? "#157F56" : "#5B584F",
+              backgroundColor: !onlyIndicated ? "#EAF5F0" : "transparent",
               fontSize: "11px",
-              fontWeight: !onlyIndicated ? 700 : 600,
+              fontWeight: !onlyIndicated ? 600 : 500,
             }}
           >
-            <span style={{ fontSize: "17px", lineHeight: 1 }}>🗺️</span>
+            <Map size={18} strokeWidth={1.75} aria-hidden="true" />
             <span>Mapa</span>
           </button>
 
@@ -1664,20 +1668,18 @@ export function DirectoryExplorer({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: "3px",
+              gap: "4px",
               padding: "6px 4px",
               borderRadius: "10px",
               border: "none",
               cursor: "pointer",
-              color: onlyIndicated ? "#22C55E" : "#CBD5E1",
-              backgroundColor: onlyIndicated
-                ? "rgba(34, 197, 94, 0.14)"
-                : "transparent",
+              color: onlyIndicated ? "#157F56" : "#5B584F",
+              backgroundColor: onlyIndicated ? "#EAF5F0" : "transparent",
               fontSize: "11px",
-              fontWeight: onlyIndicated ? 700 : 600,
+              fontWeight: onlyIndicated ? 600 : 500,
             }}
           >
-            <span style={{ fontSize: "17px", lineHeight: 1 }}>👍</span>
+            <ThumbsUp size={18} strokeWidth={1.75} aria-hidden="true" />
             <span>Indicados</span>
           </button>
 
@@ -1687,17 +1689,17 @@ export function DirectoryExplorer({
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              gap: "3px",
+              gap: "4px",
               padding: "6px 4px",
               borderRadius: "10px",
-              color: "#CBD5E1",
+              color: "#5B584F",
               textDecoration: "none",
               fontSize: "11px",
-              fontWeight: 600,
+              fontWeight: 500,
             }}
           >
-            <span style={{ fontSize: "17px", lineHeight: 1 }}>🏢</span>
-            <span>Sou Profissional</span>
+            <Briefcase size={18} strokeWidth={1.75} aria-hidden="true" />
+            <span>Sou profissional</span>
           </Link>
         </div>
       </nav>

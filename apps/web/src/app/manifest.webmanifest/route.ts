@@ -79,8 +79,8 @@ export async function GET(request: Request) {
       display: "standalone",
       orientation: "portrait",
       prefer_related_applications: false,
-      background_color: "#0B1014",
-      theme_color: "#0B1014",
+      background_color: "#F7F6F2",
+      theme_color: "#F7F6F2",
       lang: "pt-BR",
       categories: ["business", "lifestyle", "navigation"],
       shortcuts: [
