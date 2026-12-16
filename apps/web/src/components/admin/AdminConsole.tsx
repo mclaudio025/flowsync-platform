@@ -2481,9 +2481,9 @@ export function AdminConsole({
                           disabled={!isOrgAdmin}
                           style={inputStyle}
                         >
-                          <option value="dark_luxury">Dark Luxo (Barbearia — Ouro/Obsidiana)</option>
-                          <option value="classic_light">Classic Light (Salão — Marfim/Bronze)</option>
-                          <option value="modern_blue">Modern Clean (FlowSync Padrão)</option>
+                          <option value="classic_light">Claro Cartográfico (Papel quente — Padrão)</option>
+                          <option value="modern_blue">Claro Editorial (Limpo)</option>
+                          <option value="dark_luxury">Grafite Calmo (Escuro — Barbearia)</option>
                         </select>
                       </label>
 
@@ -2549,23 +2549,23 @@ export function AdminConsole({
                     <div
                       style={{
                         borderRadius: "16px",
-                        padding: "22px",
+                        padding: "24px",
                         backgroundColor:
-                          themePreset === "dark_luxury" ? "#0E0E11" : "#FAF8F4",
-                        color: themePreset === "dark_luxury" ? "#F5F2EB" : "#1A1918",
-                        border: "1px solid #E4E8F0",
+                          themePreset === "dark_luxury" ? "#121210" : "#F7F6F2",
+                        color: themePreset === "dark_luxury" ? "#F4F3EE" : "#161614",
+                        border: `1px solid ${themePreset === "dark_luxury" ? "#2E2E2A" : "#E4E1D8"}`,
                       }}
                     >
-                      <div style={{ fontSize: "12px", opacity: 0.7, marginBottom: "8px" }}>
-                        PRÉ-VISUALIZAÇÃO DO APP PWA
+                      <div style={{ fontSize: "12px", opacity: 0.72, marginBottom: "8px" }}>
+                        Pré-visualização da página pública
                       </div>
-                      <h3 style={{ margin: "0 0 8px", fontSize: "20px" }}>
+                      <h3 style={{ margin: "0 0 8px", fontFamily: "var(--fs-font-display)", fontSize: "20px", fontWeight: 600 }}>
                         {displayName || activeOrg.name}
                       </h3>
-                      <p style={{ margin: "0 0 18px", fontSize: "13px", opacity: 0.75 }}>
+                      <p style={{ margin: "0 0 18px", fontSize: "13px", opacity: 0.75, lineHeight: 1.5 }}>
                         {pwaEnabled
-                          ? "PWA instalável ativo com cores da sua marca."
-                          : "Apenas página web pública (PWA desativado)."}
+                          ? "Página pública e aplicativo instalável ativos com a cor da sua marca."
+                          : "Apenas página web pública (instalação como app desativada)."}
                       </p>
                       <span
                         style={{
