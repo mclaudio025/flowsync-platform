@@ -27,24 +27,36 @@ import type {
   TaxRegime,
 } from "@flowsync/shared-types";
 import { Button, EmptyState, StatusBadge } from "@flowsync/design-system";
+import {
+  BadgeCheck,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  FileText,
+  Globe,
+  Lock,
+  LogOut,
+  Map as MapIcon,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Palette,
+  Plus,
+  ReceiptText,
+  Scissors,
+  Shield,
+  Star,
+  User,
+  Users,
+} from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 import { CalendarBoard } from "@/components/admin/CalendarBoard";
 import "@/components/admin/admin.css";
 import { LocationPinPicker } from "@/components/directory/LocationPinPicker";
 import { PhotoGalleryUploader } from "@/components/directory/PhotoGalleryUploader";
 import { WhatsAppSupportButton } from "@/components/WhatsAppSupportButton";
-import {
-  IconCalendar,
-  IconFileText,
-  IconGlobe,
-  IconLogOut,
-  IconMenu,
-  IconPalette,
-  IconScissors,
-  IconShield,
-  IconSparkles,
-  IconUser,
-  IconUsers,
-} from "@/components/icons";
 import { ApiClientError, platformApi } from "@/lib/api-client";
 
 const SESSION_STORAGE_KEY = "flowsync_admin_token";
@@ -64,19 +76,19 @@ type AdminSection =
 
 const cardStyle: React.CSSProperties = {
   backgroundColor: "#FFFFFF",
-  border: "1px solid #E4E8F0",
-  borderRadius: "14px",
+  border: "1px solid #E4E1D8",
+  borderRadius: "16px",
   padding: "24px",
 };
 
 const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "10px 12px",
-  borderRadius: "8px",
-  border: "1px solid #E4E8F0",
+  borderRadius: "10px",
+  border: "1px solid #D3CEC2",
   fontSize: "14px",
-  backgroundColor: "#FFFFFF",
-  color: "#172033",
+  backgroundColor: "#F7F6F2",
+  color: "#161614",
 };
 
 const labelStyle: React.CSSProperties = {
@@ -85,7 +97,7 @@ const labelStyle: React.CSSProperties = {
   gap: "6px",
   fontSize: "13px",
   fontWeight: 600,
-  color: "#172033",
+  color: "#161614",
 };
 
 function todayIsoDate(): string {
@@ -256,7 +268,7 @@ export function AdminConsole({
   const activeOrg = orgs.find((o) => o.id === selectedOrgId) ?? orgs[0];
   const isOrgAdmin =
     activeOrg?.role === "owner" || activeOrg?.role === "admin";
-  const accentColor = activeOrg?.settings.brand_primary ?? "#3157D5";
+  const accentColor = activeOrg?.settings.brand_primary ?? "#157F56";
 
   const showMessage = (tone: "success" | "danger", text: string) => {
     setBanner({ tone, text });
@@ -800,154 +812,170 @@ export function AdminConsole({
     }
   }
 
-  // Unauthenticated View
+  // Unauthenticated View — Claro Cartográfico
   if (!token || !user) {
     return (
-      <main style={{ maxWidth: "440px", margin: "56px auto", padding: "0 20px" }}>
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "18px" }}>
-            <div
-              style={{
-                width: "38px",
-                height: "38px",
-                borderRadius: "10px",
-                backgroundColor: "#14131A",
-                color: "#C99746",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+      <div
+        style={{
+          minHeight: "100vh",
+          backgroundColor: "#F7F6F2",
+          padding: "48px 20px 72px",
+        }}
+      >
+        <main style={{ maxWidth: "430px", margin: "0 auto" }}>
+          <div style={{ marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <BrandMark href="/" size={28} />
+            <Link
+              href="/profissionais"
+              style={{ fontSize: "13px", color: "#5B584F", textDecoration: "none", fontWeight: 500 }}
             >
-              <IconScissors size={18} color="#C99746" />
-            </div>
-            <div>
-              <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>
-                {authMode === "login" ? "FlowSync Admin" : "Criar Conta"}
-              </h1>
-              <p style={{ margin: 0, fontSize: "13px", color: "#667085" }}>
-                Agenda multi-profissional, App PWA e Meta Muse
-              </p>
-            </div>
+              Mapa do bairro
+            </Link>
           </div>
 
-          {banner ? (
-            <div
-              role="alert"
-              style={{
-                padding: "10px 12px",
-                borderRadius: "8px",
-                marginBottom: "14px",
-                fontSize: "13px",
-                backgroundColor: banner.tone === "success" ? "#E7F6EF" : "#FDECEC",
-                color: banner.tone === "success" ? "#16865B" : "#D64545",
-              }}
-            >
-              {banner.text}
+          <div style={cardStyle}>
+            <div style={{ marginBottom: "20px" }}>
+              <h1
+                style={{
+                  margin: "0 0 4px",
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "22px",
+                  fontWeight: 600,
+                  color: "#161614",
+                }}
+              >
+                {authMode === "login" ? "Entrar no painel" : "Criar conta grátis"}
+              </h1>
+              <p style={{ margin: 0, fontSize: "13px", color: "#5B584F" }}>
+                Perfil no mapa, recibos digitais e app próprio de agenda
+              </p>
             </div>
-          ) : null}
 
-          <form
-            onSubmit={handleAuthSubmit}
-            style={{ display: "flex", flexDirection: "column", gap: "14px" }}
-          >
-            {authMode === "register" ? (
+            {banner ? (
+              <div
+                role="alert"
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "10px",
+                  marginBottom: "14px",
+                  fontSize: "13px",
+                  backgroundColor: banner.tone === "success" ? "#EAF5F0" : "#FEF2F2",
+                  border: `1px solid ${banner.tone === "success" ? "#C7E5D8" : "#FECACA"}`,
+                  color: banner.tone === "success" ? "#0F5E40" : "#B91C1C",
+                }}
+              >
+                {banner.text}
+              </div>
+            ) : null}
+
+            <form
+              onSubmit={handleAuthSubmit}
+              style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+            >
+              {authMode === "register" ? (
+                <label style={labelStyle}>
+                  Nome completo
+                  <input
+                    type="text"
+                    required
+                    value={authFullName}
+                    onChange={(e) => setAuthFullName(e.target.value)}
+                    style={inputStyle}
+                  />
+                </label>
+              ) : null}
               <label style={labelStyle}>
-                Nome completo
+                E-mail
                 <input
-                  type="text"
+                  type="email"
                   required
-                  value={authFullName}
-                  onChange={(e) => setAuthFullName(e.target.value)}
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
                   style={inputStyle}
                 />
               </label>
-            ) : null}
-            <label style={labelStyle}>
-              E-mail
-              <input
-                type="email"
-                required
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                style={inputStyle}
-              />
-            </label>
-            <label style={labelStyle}>
-              Senha
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                style={inputStyle}
-              />
-            </label>
-            <Button type="submit" variant="primary" disabled={loading}>
-              {loading
-                ? "Entrando..."
-                : authMode === "login"
-                  ? "Entrar no Painel"
-                  : "Criar Conta"}
-            </Button>
-          </form>
+              <label style={labelStyle}>
+                Senha
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  style={inputStyle}
+                />
+              </label>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={loading}
+                style={{ backgroundColor: "#157F56", borderColor: "#157F56" }}
+              >
+                {loading
+                  ? "Entrando..."
+                  : authMode === "login"
+                    ? "Entrar no painel"
+                    : "Criar conta"}
+              </Button>
+            </form>
 
-          <div
-            style={{
-              marginTop: "18px",
-              paddingTop: "14px",
-              borderTop: "1px solid #E4E8F0",
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: "13px",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
+            <div
               style={{
-                background: "none",
-                border: "none",
-                color: "#3157D5",
-                fontWeight: 600,
-                cursor: "pointer",
-                padding: 0,
+                marginTop: "20px",
+                paddingTop: "16px",
+                borderTop: "1px solid #E4E1D8",
+                display: "flex",
+                justifyContent: "space-between",
+                fontSize: "13px",
               }}
             >
-              {authMode === "login" ? "Criar conta" : "Voltar ao login"}
-            </button>
-            <Link href="/demo" style={{ color: "#667085", textDecoration: "none" }}>
-              Abrir App PWA →
-            </Link>
+              <button
+                type="button"
+                onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#157F56",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                {authMode === "login" ? "Criar conta grátis" : "Voltar ao login"}
+              </button>
+              <Link href="/demo" style={{ color: "#5B584F", textDecoration: "none" }}>
+                Ver app demo
+              </Link>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     );
   }
 
   const primaryNavItems: Array<{
     key: AdminSection;
     label: string;
-    Icon: typeof IconCalendar;
+    Icon: typeof Calendar;
   }> = [
-    { key: "calendar", label: "Agenda", Icon: IconCalendar },
-    { key: "receipts", label: "Recibos & Avaliações", Icon: IconFileText },
-    { key: "services", label: "Serviços e Preços", Icon: IconScissors },
-    { key: "customers", label: "Clientes", Icon: IconUsers },
-    { key: "profile", label: "Meu App & Mapa", Icon: IconSparkles },
-    { key: "brand", label: "Visual & Cores", Icon: IconPalette },
-    { key: "fiscal", label: "Nota Fiscal (Fase 2)", Icon: IconFileText },
+    { key: "calendar", label: "Agenda", Icon: Calendar },
+    { key: "receipts", label: "Recibos e avaliações", Icon: ReceiptText },
+    { key: "services", label: "Serviços e preços", Icon: Scissors },
+    { key: "customers", label: "Clientes", Icon: Users },
+    { key: "profile", label: "Perfil e mapa", Icon: MapPin },
+    { key: "brand", label: "Visual e cores", Icon: Palette },
+    { key: "fiscal", label: "Nota fiscal (Fase 2)", Icon: FileText },
   ];
 
   const advancedNavItems: Array<{
     key: AdminSection;
     label: string;
-    Icon: typeof IconCalendar;
+    Icon: typeof Calendar;
   }> = [
-    { key: "professionals", label: "Profissionais", Icon: IconUser },
-    { key: "members", label: "Equipe e Acessos", Icon: IconShield },
-    { key: "domains", label: "Domínio Próprio", Icon: IconGlobe },
-    { key: "audit", label: "Auditoria", Icon: IconShield },
+    { key: "professionals", label: "Profissionais", Icon: User },
+    { key: "members", label: "Equipe e acessos", Icon: Shield },
+    { key: "domains", label: "Domínio próprio", Icon: Globe },
+    { key: "audit", label: "Auditoria", Icon: Shield },
   ];
 
   const invoicedByBookingId: Record<string, FiscalInvoice> = {};
@@ -961,55 +989,38 @@ export function AdminConsole({
     <div className="fs-admin-shell">
       {/* Mobile Header Bar */}
       <div className="fs-admin-mobile-bar">
-        <strong style={{ fontSize: "15px" }}>
-          {activeOrg?.profile.display_name ?? "FlowSync Admin"}
+        <strong
+          style={{
+            fontFamily: "var(--fs-font-display)",
+            fontSize: "15px",
+            fontWeight: 600,
+          }}
+        >
+          {activeOrg?.profile.display_name ?? "FlowSyncApps"}
         </strong>
         <button
           type="button"
           aria-label="Abrir menu"
           onClick={() => setMobileMenuOpen((v) => !v)}
           style={{
-            background: "none",
-            border: "1px solid #2E2D3D",
+            background: "#F7F6F2",
+            border: "1px solid #D3CEC2",
             borderRadius: "8px",
-            color: "#FFFFFF",
+            color: "#161614",
             padding: "6px 8px",
             display: "inline-flex",
             cursor: "pointer",
           }}
         >
-          <IconMenu size={18} color="#FFFFFF" />
+          <Menu size={18} strokeWidth={1.75} />
         </button>
       </div>
 
-      {/* Dark Sleek Sidebar (Reference #2) */}
+      {/* Light Cartographic Sidebar */}
       <aside className="fs-admin-sidebar" data-mobile-open={mobileMenuOpen}>
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          <div style={{ padding: "4px 8px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div
-                style={{
-                  width: "34px",
-                  height: "34px",
-                  borderRadius: "10px",
-                  backgroundColor: accentColor,
-                  color: "#FFFFFF",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <IconScissors size={17} color="#FFFFFF" />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "15px", color: "#FFFFFF" }}>
-                  FlowSync
-                </div>
-                <div style={{ fontSize: "11px", color: "#9CA3AF" }}>
-                  Admin Multi-Tenant
-                </div>
-              </div>
-            </div>
+          <div style={{ padding: "2px 4px" }}>
+            <BrandMark href="/" size={26} />
 
             {orgs.length > 0 ? (
               <select
@@ -1021,9 +1032,9 @@ export function AdminConsole({
                   width: "100%",
                   padding: "8px 10px",
                   borderRadius: "8px",
-                  border: "1px solid #2C2B3B",
-                  backgroundColor: "#1E1D27",
-                  color: "#FFFFFF",
+                  border: "1px solid #D3CEC2",
+                  backgroundColor: "#F7F6F2",
+                  color: "#161614",
                   fontSize: "13px",
                   fontWeight: 600,
                 }}
@@ -1044,26 +1055,14 @@ export function AdminConsole({
                 <button
                   key={key}
                   type="button"
+                  data-active={active}
+                  className="fs-admin-nav-btn"
                   onClick={() => {
                     setActiveSection(key);
                     setMobileMenuOpen(false);
                   }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    border: "none",
-                    backgroundColor: active ? accentColor : "transparent",
-                    color: active ? "#FFFFFF" : "#B5B8C4",
-                    fontSize: "13px",
-                    fontWeight: active ? 700 : 500,
-                    cursor: "pointer",
-                    textAlign: "left",
-                  }}
                 >
-                  <Icon size={17} color={active ? "#FFFFFF" : "#9CA3AF"} />
+                  <Icon size={16} strokeWidth={1.75} />
                   <span>{label}</span>
                 </button>
               );
@@ -1079,16 +1078,20 @@ export function AdminConsole({
                 marginTop: "10px",
                 padding: "8px 12px",
                 borderRadius: "8px",
-                border: "1px solid #242330",
-                backgroundColor: "transparent",
-                color: "#8E93A6",
+                border: "1px solid #E4E1D8",
+                backgroundColor: "#F7F6F2",
+                color: "#5B584F",
                 fontSize: "12px",
                 fontWeight: 600,
                 cursor: "pointer",
               }}
             >
-              <span>Avançado (Equipe, Domínio)</span>
-              <span>{showAdvancedNav ? "▴" : "▾"}</span>
+              <span>Avançado (equipe, domínio)</span>
+              {showAdvancedNav ? (
+                <ChevronUp size={14} strokeWidth={1.75} />
+              ) : (
+                <ChevronDown size={14} strokeWidth={1.75} />
+              )}
             </button>
 
             {showAdvancedNav
@@ -1098,26 +1101,15 @@ export function AdminConsole({
                     <button
                       key={key}
                       type="button"
+                      data-active={active}
+                      className="fs-admin-nav-btn"
+                      style={{ fontSize: "12px", padding: "8px 12px" }}
                       onClick={() => {
                         setActiveSection(key);
                         setMobileMenuOpen(false);
                       }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        padding: "9px 12px",
-                        borderRadius: "10px",
-                        border: "none",
-                        backgroundColor: active ? accentColor : "transparent",
-                        color: active ? "#FFFFFF" : "#9CA3AF",
-                        fontSize: "12px",
-                        fontWeight: active ? 700 : 500,
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
                     >
-                      <Icon size={15} color={active ? "#FFFFFF" : "#9CA3AF"} />
+                      <Icon size={15} strokeWidth={1.75} />
                       <span>{label}</span>
                     </button>
                   );
@@ -1129,7 +1121,7 @@ export function AdminConsole({
         <div
           style={{
             paddingTop: "16px",
-            borderTop: "1px solid #242330",
+            borderTop: "1px solid #E4E1D8",
             display: "flex",
             flexDirection: "column",
             gap: "8px",
@@ -1139,26 +1131,35 @@ export function AdminConsole({
             type="button"
             onClick={() => setShowOnboarding((v) => !v)}
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
               padding: "9px 12px",
               borderRadius: "8px",
-              border: "1px solid #2E2D3D",
-              backgroundColor: "#1E1D27",
-              color: "#E5E7EB",
+              border: "1px solid #D3CEC2",
+              backgroundColor: "#F7F6F2",
+              color: "#161614",
               fontSize: "12px",
               fontWeight: 600,
               cursor: "pointer",
             }}
           >
-            + Novo Estabelecimento
+            <Plus size={14} strokeWidth={1.85} />
+            Novo estabelecimento
           </button>
 
           <Link
             href={activeOrg ? `/p/${activeOrg.slug}` : "/demo"}
             target="_blank"
             style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
               padding: "9px 12px",
               borderRadius: "8px",
-              backgroundColor: "rgba(255,255,255,0.08)",
+              backgroundColor: "#161614",
               color: "#FFFFFF",
               textDecoration: "none",
               fontSize: "12px",
@@ -1166,13 +1167,14 @@ export function AdminConsole({
               textAlign: "center",
             }}
           >
-            Abrir Minha Página Pública →
+            Abrir página pública
+            <ExternalLink size={13} strokeWidth={1.75} />
           </Link>
 
           <WhatsAppSupportButton
             variant="sidebar"
             whatsappNumber={supportWhatsapp}
-            contextMessage={`Olá! Preciso de ajuda no painel do meu negócio "${activeOrg?.name ?? "FlowSyncApps"}".`}
+            contextMessage={`Olá, preciso de ajuda no painel do meu negócio "${activeOrg?.name ?? "FlowSyncApps"}".`}
           />
 
           <button
@@ -1185,12 +1187,12 @@ export function AdminConsole({
               padding: "8px 12px",
               background: "none",
               border: "none",
-              color: "#9CA3AF",
+              color: "#858075",
               fontSize: "13px",
               cursor: "pointer",
             }}
           >
-            <IconLogOut size={16} color="#9CA3AF" />
+            <LogOut size={15} strokeWidth={1.75} />
             Sair ({user.full_name.split(" ")[0]})
           </button>
         </div>
@@ -1240,14 +1242,14 @@ export function AdminConsole({
                       }}
                       style={{
                         padding: "8px 13px",
-                        borderRadius: "999px",
+                        borderRadius: "8px",
                         border: selected
-                          ? "1.5px solid #3157D5"
-                          : "1px solid #D0D5DD",
-                        backgroundColor: selected ? "#EEF2FF" : "#FFFFFF",
-                        color: selected ? "#1E3A8A" : "#344054",
+                          ? "1px solid #157F56"
+                          : "1px solid #D3CEC2",
+                        backgroundColor: selected ? "#EAF5F0" : "#FFFFFF",
+                        color: selected ? "#0F5E40" : "#5B584F",
                         fontSize: "13px",
-                        fontWeight: selected ? 700 : 500,
+                        fontWeight: selected ? 600 : 500,
                         cursor: "pointer",
                       }}
                     >
@@ -1437,21 +1439,21 @@ export function AdminConsole({
                             marginBottom: "16px",
                           }}
                         >
-                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F9FC", border: "1px solid #E4E8F0" }}>
-                            <div style={{ fontSize: "12px", color: "#667085" }}>Faturamento Bruto</div>
-                            <strong style={{ fontSize: "20px", color: "#172033", fontVariantNumeric: "tabular-nums" }}>
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F6F2", border: "1px solid #E4E1D8" }}>
+                            <div style={{ fontSize: "12px", color: "#5B584F" }}>Faturamento bruto</div>
+                            <strong style={{ fontSize: "20px", fontFamily: "var(--fs-font-mono)", fontWeight: 500, color: "#161614", fontVariantNumeric: "tabular-nums" }}>
                               {formatBrl(totalGrossCents)}
                             </strong>
                           </div>
-                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F9FC", border: "1px solid #E4E8F0" }}>
-                            <div style={{ fontSize: "12px", color: "#667085" }}>Comissões ({commissionPct}%)</div>
-                            <strong style={{ fontSize: "20px", color: "#3157D5", fontVariantNumeric: "tabular-nums" }}>
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#F7F6F2", border: "1px solid #E4E1D8" }}>
+                            <div style={{ fontSize: "12px", color: "#5B584F" }}>Comissões ({commissionPct}%)</div>
+                            <strong style={{ fontSize: "20px", fontFamily: "var(--fs-font-mono)", fontWeight: 500, color: "#5B584F", fontVariantNumeric: "tabular-nums" }}>
                               {formatBrl(totalCommCents)}
                             </strong>
                           </div>
-                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#E7F6EF", border: "1px solid #B6E3CD" }}>
-                            <div style={{ fontSize: "12px", color: "#16865B" }}>Saldo da Casa</div>
-                            <strong style={{ fontSize: "20px", color: "#16865B", fontVariantNumeric: "tabular-nums" }}>
+                          <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#EAF5F0", border: "1px solid #C7E5D8" }}>
+                            <div style={{ fontSize: "12px", color: "#0F5E40" }}>Saldo da casa</div>
+                            <strong style={{ fontSize: "20px", fontFamily: "var(--fs-font-mono)", fontWeight: 500, color: "#0F5E40", fontVariantNumeric: "tabular-nums" }}>
                               {formatBrl(houseNetCents)}
                             </strong>
                           </div>
@@ -1475,10 +1477,10 @@ export function AdminConsole({
                                     <td style={{ padding: "9px 8px", fontWeight: 600 }}>{row.name}</td>
                                     <td style={{ padding: "9px 8px", fontVariantNumeric: "tabular-nums" }}>{row.count}</td>
                                     <td style={{ padding: "9px 8px", fontVariantNumeric: "tabular-nums" }}>{formatBrl(row.gross)}</td>
-                                    <td style={{ padding: "9px 8px", fontWeight: 600, color: "#3157D5", fontVariantNumeric: "tabular-nums" }}>
+                                    <td style={{ padding: "9px 8px", fontWeight: 500, fontFamily: "var(--fs-font-mono)", color: "#5B584F", fontVariantNumeric: "tabular-nums" }}>
                                       {formatBrl(row.comm)}
                                     </td>
-                                    <td style={{ padding: "9px 8px", fontWeight: 600, color: "#16865B", fontVariantNumeric: "tabular-nums" }}>
+                                    <td style={{ padding: "9px 8px", fontWeight: 600, fontFamily: "var(--fs-font-mono)", color: "#157F56", fontVariantNumeric: "tabular-nums" }}>
                                       {formatBrl(row.house)}
                                     </td>
                                   </tr>
@@ -1755,12 +1757,20 @@ export function AdminConsole({
                 <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
                   {/* 1. Emit Digital Receipt in 1 click */}
                   <section style={cardStyle}>
-                    <div style={{ marginBottom: "14px" }}>
-                      <h2 style={{ margin: "0 0 4px", fontSize: "20px", fontWeight: 700 }}>
-                        🧾 Emitir Recibo Digital + Pedir Avaliação Verificada
+                    <div style={{ marginBottom: "16px" }}>
+                      <h2
+                        style={{
+                          margin: "0 0 4px",
+                          fontFamily: "var(--fs-font-display)",
+                          fontSize: "20px",
+                          fontWeight: 600,
+                          color: "#161614",
+                        }}
+                      >
+                        Emitir recibo digital e pedir avaliação verificada
                       </h2>
-                      <p style={{ margin: 0, fontSize: "13px", color: "#64748B", lineHeight: 1.5 }}>
-                        Envie um recibo profissional no WhatsApp do cliente. No rodapé do recibo existe um botão exclusivo para o cliente avaliar você com o selo <strong>✓ Serviço Verificado</strong>, subindo sua nota no mapa do bairro!
+                      <p style={{ margin: 0, fontSize: "13px", color: "#5B584F", lineHeight: 1.55 }}>
+                        Envie um recibo limpo no WhatsApp do cliente. No rodapé do recibo há um convite direto para avaliar com o selo <strong style={{ color: "#161614" }}>Serviço verificado</strong>.
                       </p>
                     </div>
 
@@ -1876,8 +1886,8 @@ export function AdminConsole({
                             marginTop: "16px",
                             padding: "16px",
                             borderRadius: "12px",
-                            backgroundColor: "#F0FDF4",
-                            border: "1px solid #86EFAC",
+                            backgroundColor: "#EAF5F0",
+                            border: "1px solid #C7E5D8",
                             display: "flex",
                             justifyContent: "space-between",
                             alignItems: "center",
@@ -1886,11 +1896,14 @@ export function AdminConsole({
                           }}
                         >
                           <div>
-                            <strong style={{ color: "#14532D", display: "block", fontSize: "14px" }}>
-                              ✓ Recibo {lastCreatedReceipt.receipt_code} pronto ({formatBrl(lastCreatedReceipt.amount_cents)})!
+                            <strong
+                              className="fs-tabular"
+                              style={{ color: "#0F5E40", display: "block", fontSize: "14px", fontWeight: 600 }}
+                            >
+                              Recibo {lastCreatedReceipt.receipt_code} pronto ({formatBrl(lastCreatedReceipt.amount_cents)})
                             </strong>
-                            <span style={{ fontSize: "12px", color: "#166534" }}>
-                              Envie agora no WhatsApp de {lastCreatedReceipt.customer_name} para receber uma avaliação verificada.
+                            <span style={{ fontSize: "12px", color: "#157F56" }}>
+                              Envie no WhatsApp de {lastCreatedReceipt.customer_name} para receber uma avaliação verificada.
                             </span>
                           </div>
                           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -1899,33 +1912,41 @@ export function AdminConsole({
                               target="_blank"
                               rel="noopener noreferrer"
                               style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
                                 padding: "9px 14px",
-                                borderRadius: "9px",
-                                backgroundColor: "#16A34A",
+                                borderRadius: "8px",
+                                backgroundColor: "#157F56",
                                 color: "#FFFFFF",
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 fontSize: "13px",
                                 textDecoration: "none",
                               }}
                             >
-                              📲 Enviar no WhatsApp
+                              <MessageCircle size={14} strokeWidth={1.75} />
+                              Enviar no WhatsApp
                             </a>
                             <a
                               href={receiptUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
                                 padding: "9px 14px",
-                                borderRadius: "9px",
-                                border: "1px solid #16A34A",
+                                borderRadius: "8px",
+                                border: "1px solid #C7E5D8",
                                 backgroundColor: "#FFFFFF",
-                                color: "#15803D",
-                                fontWeight: 700,
+                                color: "#0F5E40",
+                                fontWeight: 600,
                                 fontSize: "13px",
                                 textDecoration: "none",
                               }}
                             >
-                              🧾 Abrir / Imprimir
+                              <ReceiptText size={14} strokeWidth={1.75} />
+                              Abrir ou imprimir
                             </a>
                           </div>
                         </div>
@@ -1977,11 +1998,11 @@ export function AdminConsole({
                                     {rec.receipt_code}
                                   </code>
                                   <StatusBadge tone={rec.reviewed_at ? "success" : "neutral"}>
-                                    {rec.reviewed_at ? "✓ Avaliado" : "Aguardando avaliação"}
+                                    {rec.reviewed_at ? "Avaliado" : "Aguardando avaliação"}
                                   </StatusBadge>
                                 </div>
-                                <div style={{ fontSize: "12px", color: "#64748B", marginTop: "3px" }}>
-                                  {rec.service_description} • <strong>{formatBrl(rec.amount_cents)}</strong>
+                                <div className="fs-tabular" style={{ fontSize: "12px", color: "#5B584F", marginTop: "3px" }}>
+                                  {rec.service_description} · <strong style={{ color: "#161614", fontFamily: "var(--fs-font-mono)" }}>{formatBrl(rec.amount_cents)}</strong>
                                 </div>
                               </div>
                               <div style={{ display: "flex", gap: "8px" }}>
@@ -1990,16 +2011,20 @@ export function AdminConsole({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "5px",
                                     padding: "7px 11px",
                                     borderRadius: "8px",
-                                    backgroundColor: "#16A34A",
+                                    backgroundColor: "#157F56",
                                     color: "#FFFFFF",
                                     fontSize: "12px",
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                     textDecoration: "none",
                                   }}
                                 >
-                                  📲 WhatsApp
+                                  <MessageCircle size={13} strokeWidth={1.75} />
+                                  WhatsApp
                                 </a>
                                 <a
                                   href={recUrl}
@@ -2008,14 +2033,15 @@ export function AdminConsole({
                                   style={{
                                     padding: "7px 11px",
                                     borderRadius: "8px",
-                                    border: "1px solid #CBD5E1",
-                                    color: "#0F172A",
+                                    border: "1px solid #D3CEC2",
+                                    backgroundColor: "#FFFFFF",
+                                    color: "#161614",
                                     fontSize: "12px",
                                     fontWeight: 600,
                                     textDecoration: "none",
                                   }}
                                 >
-                                  Ver Recibo
+                                  Ver recibo
                                 </a>
                               </div>
                             </div>
@@ -2029,16 +2055,36 @@ export function AdminConsole({
                   <section style={cardStyle}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", marginBottom: "14px" }}>
                       <div>
-                        <h3 style={{ margin: "0 0 4px", fontSize: "18px", fontWeight: 700 }}>
-                          ⭐ Avaliações &amp; Indicações Recebidas
+                        <h3
+                          style={{
+                            margin: "0 0 4px",
+                            fontFamily: "var(--fs-font-display)",
+                            fontSize: "18px",
+                            fontWeight: 600,
+                            color: "#161614",
+                          }}
+                        >
+                          Avaliações e indicações recebidas
                         </h3>
-                        <p style={{ margin: 0, fontSize: "13px", color: "#64748B" }}>
-                          Responda publicamente às avaliações dos seus clientes para aumentar ainda mais a confiança no bairro.
+                        <p style={{ margin: 0, fontSize: "13px", color: "#5B584F" }}>
+                          Responda publicamente às avaliações dos seus clientes para fortalecer a confiança no bairro.
                         </p>
                       </div>
                       {orgIndSummary && orgIndSummary.total > 0 ? (
-                        <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706" }}>
-                          ★ {orgIndSummary.rating_avg.toFixed(1)} ({orgIndSummary.total} • {orgIndSummary.verified_count} verificadas)
+                        <div
+                          className="fs-tabular"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            fontSize: "14px",
+                            fontWeight: 600,
+                            fontFamily: "var(--fs-font-mono)",
+                            color: "#161614",
+                          }}
+                        >
+                          <Star size={14} fill="#B45309" color="#B45309" strokeWidth={1.5} />
+                          {orgIndSummary.rating_avg.toFixed(1)} ({orgIndSummary.total} · {orgIndSummary.verified_count} verificadas)
                         </div>
                       ) : null}
                     </div>
@@ -2068,11 +2114,35 @@ export function AdminConsole({
                                   <span style={{ fontSize: "12px", color: "#64748B" }}>• {ind.author_neighborhood}</span>
                                 ) : null}
                                 {ind.verified_service ? (
-                                  <StatusBadge tone="success">✓ Serviço Verificado</StatusBadge>
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                      fontSize: "11px",
+                                      fontWeight: 600,
+                                      padding: "2px 8px",
+                                      borderRadius: "6px",
+                                      backgroundColor: "#EAF5F0",
+                                      border: "1px solid #C7E5D8",
+                                      color: "#0F5E40",
+                                    }}
+                                  >
+                                    <BadgeCheck size={12} strokeWidth={1.85} />
+                                    Serviço verificado
+                                  </span>
                                 ) : null}
                               </div>
-                              <span style={{ color: "#D97706", fontWeight: 700 }}>
-                                {"★".repeat(ind.rating)}
+                              <span style={{ display: "inline-flex", gap: "2px" }}>
+                                {[1, 2, 3, 4, 5].map((s) => (
+                                  <Star
+                                    key={s}
+                                    size={13}
+                                    fill={s <= ind.rating ? "#B45309" : "transparent"}
+                                    color={s <= ind.rating ? "#B45309" : "#D3CEC2"}
+                                    strokeWidth={1.5}
+                                  />
+                                ))}
                               </span>
                             </div>
 
@@ -2522,9 +2592,9 @@ export function AdminConsole({
                   <section
                     style={{
                       ...cardStyle,
-                      background: "linear-gradient(135deg, #0F172A, #162133)",
+                      backgroundColor: "#161614",
                       color: "#FFFFFF",
-                      border: "1px solid rgba(34, 197, 94, 0.3)",
+                      border: "1px solid #161614",
                     }}
                   >
                     <div
@@ -2534,29 +2604,35 @@ export function AdminConsole({
                         alignItems: "center",
                         gap: "12px",
                         flexWrap: "wrap",
-                        marginBottom: "14px",
+                        marginBottom: "16px",
                       }}
                     >
                       <div>
                         <span
                           style={{
-                            fontSize: "11px",
-                            fontWeight: 800,
-                            letterSpacing: "0.08em",
-                            color: "#4ADE80",
-                            textTransform: "uppercase",
+                            fontSize: "12px",
+                            fontWeight: 500,
+                            color: "#6EE7B7",
                           }}
                         >
-                          VISIBILIDADE NO MAPA & INDICAÇÕES
+                          Visibilidade no mapa e indicações
                         </span>
-                        <h2 style={{ margin: "4px 0 0", fontSize: "19px", fontWeight: 700, color: "#FFFFFF" }}>
-                          Desempenho de {activeOrg.profile.display_name} no Bairro
+                        <h2
+                          style={{
+                            margin: "4px 0 0",
+                            fontFamily: "var(--fs-font-display)",
+                            fontSize: "19px",
+                            fontWeight: 600,
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          Desempenho de {activeOrg.profile.display_name} no bairro
                         </h2>
                       </div>
                       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                         <a
                           href={`https://wa.me/?text=${encodeURIComponent(
-                            `Olá! Gostou do atendimento da ${activeOrg.profile.display_name}? Se puder, deixe sua indicação rapidinho (leva 15 segundos) para ajudar outros vizinhos a nos encontrarem: ${
+                            `Olá, gostou do atendimento da ${activeOrg.profile.display_name}? Se puder, deixe sua indicação rapidinho para ajudar outros vizinhos a nos encontrarem: ${
                               typeof window !== "undefined"
                                 ? window.location.origin
                                 : "https://flowsyncapps.com.br"
@@ -2565,32 +2641,40 @@ export function AdminConsole({
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
                             padding: "8px 14px",
-                            borderRadius: "9px",
-                            backgroundColor: "rgba(34, 197, 94, 0.16)",
-                            border: "1px solid rgba(34, 197, 94, 0.45)",
-                            color: "#4ADE80",
-                            fontWeight: 700,
+                            borderRadius: "8px",
+                            backgroundColor: "rgba(255, 255, 255, 0.08)",
+                            border: "1px solid rgba(255, 255, 255, 0.16)",
+                            color: "#F7F6F2",
+                            fontWeight: 600,
                             fontSize: "13px",
                             textDecoration: "none",
                           }}
                         >
-                          📲 Pedir indicação no WhatsApp
+                          <MessageCircle size={14} strokeWidth={1.75} />
+                          Pedir indicação no WhatsApp
                         </a>
                         <Link
                           href="/profissionais"
                           target="_blank"
                           style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
                             padding: "8px 14px",
-                            borderRadius: "9px",
-                            backgroundColor: "#22C55E",
-                            color: "#06120A",
-                            fontWeight: 800,
+                            borderRadius: "8px",
+                            backgroundColor: "#157F56",
+                            color: "#FFFFFF",
+                            fontWeight: 600,
                             fontSize: "13px",
                             textDecoration: "none",
                           }}
                         >
-                          🗺️ Ver no Mapa ao Vivo
+                          <MapIcon size={14} strokeWidth={1.75} />
+                          Ver no mapa ao vivo
                         </Link>
                       </div>
                     </div>
@@ -2603,33 +2687,31 @@ export function AdminConsole({
                       }}
                     >
                       <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
-                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Indicações de vizinhos</div>
-                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#4ADE80" }}>
+                        <div style={{ fontSize: "12px", color: "#B8B5AA" }}>Indicações de vizinhos</div>
+                        <div className="fs-tabular" style={{ fontSize: "22px", fontWeight: 500, fontFamily: "var(--fs-font-mono)", color: "#FFFFFF", marginTop: "4px" }}>
                           {activeOrg.profile.indications_count ?? 0}
                         </div>
                       </div>
                       <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
-                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Nota média</div>
-                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#FBBF24" }}>
+                        <div style={{ fontSize: "12px", color: "#B8B5AA" }}>Nota média</div>
+                        <div className="fs-tabular" style={{ fontSize: "22px", fontWeight: 500, fontFamily: "var(--fs-font-mono)", color: "#FFFFFF", marginTop: "4px" }}>
                           {(activeOrg.profile.rating_avg ?? 0) > 0
-                            ? `★ ${(activeOrg.profile.rating_avg ?? 0).toFixed(1)}`
-                            : "Sem nota"}
+                            ? (activeOrg.profile.rating_avg ?? 0).toFixed(1)
+                            : "—"}
                         </div>
                       </div>
                       <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
-                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Cliques no WhatsApp</div>
-                        <div style={{ fontSize: "22px", fontWeight: 800, color: "#38BDF8" }}>
+                        <div style={{ fontSize: "12px", color: "#B8B5AA" }}>Cliques no WhatsApp</div>
+                        <div className="fs-tabular" style={{ fontSize: "22px", fontWeight: 500, fontFamily: "var(--fs-font-mono)", color: "#FFFFFF", marginTop: "4px" }}>
                           {activeOrg.profile.whatsapp_clicks_count ?? 0}
                         </div>
                       </div>
                       <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.06)" }}>
-                        <div style={{ fontSize: "11px", color: "#94A3B8" }}>Selo no Mapa</div>
-                        <div style={{ fontSize: "15px", fontWeight: 800, marginTop: "4px", color: activeOrg.profile.featured_tier === "featured" ? "#FBBF24" : activeOrg.profile.featured_tier === "indicated" ? "#60A5FA" : "#CBD5E1" }}>
-                          {activeOrg.profile.featured_tier === "featured"
-                            ? "★ DESTAQUE • PATROCINADO"
-                            : activeOrg.profile.featured_tier === "indicated"
-                              ? "DESTAQUE • PATROCINADO"
-                              : "Vitrine Grátis"}
+                        <div style={{ fontSize: "12px", color: "#B8B5AA" }}>Selo no mapa</div>
+                        <div style={{ fontSize: "14px", fontWeight: 600, marginTop: "8px", color: activeOrg.profile.featured_tier === "featured" || activeOrg.profile.featured_tier === "indicated" ? "#FCD34D" : "#E4E1D8" }}>
+                          {activeOrg.profile.featured_tier === "featured" || activeOrg.profile.featured_tier === "indicated"
+                            ? "Patrocinado"
+                            : "Vitrine grátis"}
                         </div>
                       </div>
                     </div>
@@ -2727,39 +2809,42 @@ export function AdminConsole({
                         style={{
                           gridColumn: "1 / -1",
                           display: "grid",
-                          gap: "10px",
-                          padding: "12px 14px",
-                          borderRadius: "10px",
-                          backgroundColor: "#F8FAFC",
-                          border: "1px solid #E2E8F0",
+                          gap: "12px",
+                          padding: "14px 16px",
+                          borderRadius: "12px",
+                          backgroundColor: "#F7F6F2",
+                          border: "1px solid #E4E1D8",
                         }}
                       >
-                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, color: "#161614" }}>
                           <input
                             type="checkbox"
                             checked={hideExactAddress}
                             onChange={(e) => setHideExactAddress(e.target.checked)}
                             disabled={!isOrgAdmin}
                           />
-                          🛡️ Atendo em domicílio (ocultar minha rua exata — mostrar apenas raio aproximado do bairro no mapa)
+                          <Shield size={15} color="#157F56" strokeWidth={1.75} style={{ flexShrink: 0 }} />
+                          <span>Atendo em domicílio (ocultar minha rua exata e mostrar apenas raio aproximado de 650 m no mapa)</span>
                         </label>
-                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, color: "#161614" }}>
                           <input
                             type="checkbox"
                             checked={availableThisWeek}
                             onChange={(e) => setAvailableThisWeek(e.target.checked)}
                             disabled={!isOrgAdmin}
                           />
-                          ✓ Disponível para atendimentos esta semana (exibe selo verde no card do mapa)
+                          <Check size={15} color="#157F56" strokeWidth={2} style={{ flexShrink: 0 }} />
+                          <span>Disponível para atendimentos esta semana (exibe selo no card do mapa)</span>
                         </label>
-                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 600, color: "#0F172A" }}>
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 500, color: "#161614" }}>
                           <input
                             type="checkbox"
                             checked={isolateStorefront}
                             onChange={(e) => setIsolateStorefront(e.target.checked)}
                             disabled={!isOrgAdmin}
                           />
-                          🔒 Blindar minha página própria (ocultar botão &ldquo;Ver no Mapa&rdquo; dentro do meu link para não levar clientes a concorrentes)
+                          <Lock size={15} color="#157F56" strokeWidth={1.75} style={{ flexShrink: 0 }} />
+                          <span>Blindar minha página própria (ocultar botão Ver no mapa para não levar clientes a concorrentes)</span>
                         </label>
                       </div>
                       <div style={{ gridColumn: "1 / -1" }}>
@@ -2843,9 +2928,9 @@ export function AdminConsole({
                         <div
                           style={{
                             padding: "14px 16px",
-                            borderRadius: "10px",
-                            backgroundColor: "#F7F9FC",
-                            border: "1px solid #E4E8F0",
+                            borderRadius: "12px",
+                            backgroundColor: "#F7F6F2",
+                            border: "1px solid #E4E1D8",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
@@ -2855,10 +2940,10 @@ export function AdminConsole({
                           }}
                         >
                           <div style={{ minWidth: "200px", flex: 1 }}>
-                            <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "#667085", marginBottom: "4px" }}>
-                              Seu link público pronto para o Muse e clientes
+                            <div style={{ fontSize: "12px", fontWeight: 500, color: "#5B584F", marginBottom: "4px" }}>
+                              Seu link público para compartilhar
                             </div>
-                            <code style={{ fontSize: "13px", fontWeight: 600, color: "#172033", wordBreak: "break-all" }}>
+                            <code style={{ fontSize: "13px", fontWeight: 500, fontFamily: "var(--fs-font-mono)", color: "#161614", wordBreak: "break-all" }}>
                               {publicProfileUrl}
                             </code>
                           </div>

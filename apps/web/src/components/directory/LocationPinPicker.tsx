@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LocateFixed, MapPin, Search } from "lucide-react";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 interface LocationPinPickerProps {
@@ -11,6 +12,8 @@ interface LocationPinPickerProps {
 }
 
 const DEFAULT_LNG_LAT: [number, number] = [-38.5267, -3.7319]; // Fortaleza, CE
+
+const PIN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5.5-8 11-8 11s-8-5.5-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
 
 export function LocationPinPicker({
   latitude,
@@ -99,7 +102,7 @@ export function LocationPinPicker({
 
     if (!markerRef.current) {
       const el = document.createElement("div");
-      el.innerHTML = `<div style="width:34px;height:34px;border-radius:999px;background:#16A34A;border:3px solid #FFFFFF;box-shadow:0 5px 14px rgba(0,0,0,0.42);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:grab;">📍</div>`;
+      el.innerHTML = `<div style="width:36px;height:36px;border-radius:999px;background:#157F56;border:2.5px solid #FFFFFF;box-shadow:0 4px 12px rgba(22,22,20,0.32);display:flex;align-items:center;justify-content:center;cursor:grab;">${PIN_SVG}</div>`;
       const marker = new ml.Marker({ element: el, draggable: true })
         .setLngLat([longitude, latitude])
         .addTo(map);
@@ -134,11 +137,11 @@ export function LocationPinPicker({
         const nextLat = Number(pos.coords.latitude.toFixed(6));
         const nextLng = Number(pos.coords.longitude.toFixed(6));
         onChange({ latitude: nextLat, longitude: nextLng });
-        setStatusMsg("Localização capturada pelo GPS! Clique em Salvar Perfil.");
+        setStatusMsg("Localização capturada pelo GPS. Clique em salvar perfil.");
         setBusy(false);
       },
       () => {
-        setStatusMsg("Não foi possível obter o GPS. Use 'Buscar pelo endereço' ou clique no mapa.");
+        setStatusMsg("Não foi possível obter o GPS. Busque pelo endereço ou clique no mapa.");
         setBusy(false);
       },
       { enableHighAccuracy: true, timeout: 10000 },
@@ -148,7 +151,7 @@ export function LocationPinPicker({
   async function handleGeocodeAddress() {
     const query = addressQuery.trim();
     if (!query) {
-      setStatusMsg("Preencha primeiro o Bairro ou Cidade nos campos acima.");
+      setStatusMsg("Preencha primeiro o bairro ou a cidade nos campos acima.");
       return;
     }
     setBusy(true);
@@ -166,12 +169,12 @@ export function LocationPinPicker({
         const nextLat = Number(Number(first.lat).toFixed(6));
         const nextLng = Number(Number(first.lon).toFixed(6));
         onChange({ latitude: nextLat, longitude: nextLng });
-        setStatusMsg("Endereço localizado! Você pode arrastar o pin para ajustar.");
+        setStatusMsg("Endereço localizado. Arraste o pin se precisar ajustar.");
       } else {
-        setStatusMsg("Endereço não encontrado automaticamente. Clique direto no mapa para marcar.");
+        setStatusMsg("Endereço não encontrado automaticamente. Clique no mapa para marcar.");
       }
     } catch {
-      setStatusMsg("Falha ao buscar endereço. Clique direto no mapa para marcar seu pin.");
+      setStatusMsg("Falha ao buscar endereço. Clique direto no mapa para marcar.");
     } finally {
       setBusy(false);
     }
@@ -181,11 +184,11 @@ export function LocationPinPicker({
     <div
       style={{
         display: "grid",
-        gap: "10px",
-        padding: "14px",
+        gap: "12px",
+        padding: "16px",
         borderRadius: "12px",
-        border: "1px solid #E2E8F0",
-        backgroundColor: "#F8FAFC",
+        border: "1px solid #E4E1D8",
+        backgroundColor: "#F7F6F2",
       }}
     >
       <div
@@ -193,37 +196,71 @@ export function LocationPinPicker({
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          gap: "8px",
+          gap: "12px",
           flexWrap: "wrap",
         }}
       >
         <div>
-          <strong style={{ fontSize: "13px", color: "#0F172A", display: "block" }}>
-            📍 Posição no Mapa de Profissionais
+          <strong
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "14px",
+              fontWeight: 600,
+              color: "#161614",
+            }}
+          >
+            <MapPin size={15} color="#157F56" strokeWidth={1.8} />
+            Posição no mapa de profissionais
           </strong>
-          <span style={{ fontSize: "12px", color: "#64748B" }}>
-            Clique no mapa, arraste o pin ou use um dos botões ao lado para aparecer no mapa.
+          <span style={{ display: "block", fontSize: "12px", color: "#5B584F", marginTop: "2px" }}>
+            Clique no mapa, arraste o pin ou use um dos botões ao lado.
           </span>
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <button
             type="button"
-            className="fs-btn fs-btn-secondary"
             onClick={handleGeocodeAddress}
             disabled={busy}
-            style={{ fontSize: "12px", padding: "7px 11px" }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "7px 12px",
+              borderRadius: "8px",
+              border: "1px solid #D3CEC2",
+              backgroundColor: "#FFFFFF",
+              color: "#161614",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: busy ? "wait" : "pointer",
+            }}
           >
-            🔍 Buscar pelo endereço
+            <Search size={13} strokeWidth={1.75} />
+            Buscar pelo endereço
           </button>
           <button
             type="button"
-            className="fs-btn fs-btn-secondary"
             onClick={handleUseGps}
             disabled={busy}
-            style={{ fontSize: "12px", padding: "7px 11px" }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "7px 12px",
+              borderRadius: "8px",
+              border: "1px solid #D3CEC2",
+              backgroundColor: "#FFFFFF",
+              color: "#161614",
+              fontSize: "12px",
+              fontWeight: 600,
+              cursor: busy ? "wait" : "pointer",
+            }}
           >
-            📍 Usar meu GPS
+            <LocateFixed size={13} color="#157F56" strokeWidth={1.75} />
+            Usar meu GPS
           </button>
         </div>
       </div>
@@ -235,7 +272,7 @@ export function LocationPinPicker({
           height: "240px",
           borderRadius: "10px",
           overflow: "hidden",
-          border: "1px solid #CBD5E1",
+          border: "1px solid #D3CEC2",
         }}
       />
 
@@ -247,16 +284,16 @@ export function LocationPinPicker({
           gap: "8px",
           flexWrap: "wrap",
           fontSize: "12px",
-          color: "#475569",
+          color: "#5B584F",
         }}
       >
-        <span>
+        <span style={{ fontFamily: "var(--fs-font-mono)", fontVariantNumeric: "tabular-nums" }}>
           {latitude !== null && longitude !== null
-            ? `Coordenadas ativas: ${latitude}, ${longitude}`
-            : "Sem pin marcado ainda (aparece apenas na lista, fora do mapa)."}
+            ? `${latitude}, ${longitude}`
+            : "Sem pin marcado ainda (aparece apenas na lista)"}
         </span>
         {statusMsg && (
-          <span style={{ color: "#0F766E", fontWeight: 600 }}>{statusMsg}</span>
+          <span style={{ color: "#157F56", fontWeight: 500 }}>{statusMsg}</span>
         )}
       </div>
     </div>

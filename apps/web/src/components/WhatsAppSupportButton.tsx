@@ -80,11 +80,11 @@ export function WhatsAppSupportButton({
         {showSetupHint ? (
           <div
             style={{
-              padding: "10px",
+              padding: "10px 12px",
               borderRadius: "8px",
-              backgroundColor: "#1E1D27",
-              border: "1px solid #2E2D3D",
-              color: "#CBD5E1",
+              backgroundColor: "#F7F6F2",
+              border: "1px solid #E4E1D8",
+              color: "#5B584F",
               fontSize: "11px",
               lineHeight: 1.5,
             }}

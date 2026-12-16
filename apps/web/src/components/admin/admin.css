@@ -1,20 +1,21 @@
 .fs-admin-shell {
   display: flex;
   min-height: 100vh;
-  background-color: #f7f9fc;
-  color: #172033;
+  background-color: #f7f6f2;
+  color: #161614;
+  font-family: var(--fs-font-sans);
 }
 
 .fs-admin-sidebar {
-  width: 248px;
+  width: 256px;
   flex-shrink: 0;
-  background-color: #14131a;
-  color: #e5e7eb;
+  background-color: #ffffff;
+  color: #161614;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px 14px;
-  border-right: 1px solid #242330;
+  padding: 20px 16px;
+  border-right: 1px solid #e4e1d8;
 }
 
 .fs-admin-main {
@@ -28,6 +29,36 @@
   display: none;
 }
 
+.fs-admin-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #5b584f;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fs-admin-nav-btn:hover {
+  background-color: #f7f6f2;
+  color: #161614;
+}
+
+.fs-admin-nav-btn[data-active="true"] {
+  background-color: #eaf5f0;
+  border-color: #c7e5d8;
+  color: #0f5e40;
+  font-weight: 600;
+}
+
 @media (max-width: 900px) {
   .fs-admin-shell {
     flex-direction: column;
@@ -38,14 +69,15 @@
     align-items: center;
     justify-content: space-between;
     padding: 12px 16px;
-    background-color: #14131a;
-    color: #ffffff;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e4e1d8;
+    color: #161614;
   }
 
   .fs-admin-sidebar {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid #242330;
+    border-bottom: 1px solid #e4e1d8;
   }
 
   .fs-admin-sidebar[data-mobile-open="false"] {
@@ -57,26 +89,28 @@
   display: grid;
   overflow-x: auto;
   background-color: #ffffff;
-  border: 1px solid #e4e8f0;
-  border-radius: 14px;
+  border: 1px solid #e4e1d8;
+  border-radius: 16px;
 }
 
 .fs-slot-add-btn {
   width: 100%;
   min-height: 56px;
   border-radius: 10px;
-  border: 1px dashed #dde3ee;
-  background-color: #fbfcfe;
-  color: #667085;
+  border: 1px dashed #d3cec2;
+  background-color: #f7f6f2;
+  color: #5b584f;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fs-slot-add-btn:hover {
-  border-color: var(--fs-primary, #3157d5);
-  background-color: #f2f5ff;
-  color: var(--fs-primary, #3157d5);
+  border-color: #157f56;
+  background-color: #eaf5f0;
+  color: #0f5e40;
 }

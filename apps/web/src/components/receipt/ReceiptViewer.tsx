@@ -3,6 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { REVIEW_PRAISE_TAGS, type ServiceReceipt } from "@flowsync/shared-types";
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  ExternalLink,
+  Lock,
+  Printer,
+  Star,
+} from "lucide-react";
+import { BrandMark } from "@/components/BrandMark";
 import { platformApi } from "@/lib/api-client";
 
 interface ReceiptViewerProps {
@@ -23,9 +33,9 @@ interface ReceiptViewerProps {
 const PAYMENT_LABELS: Record<string, string> = {
   pix: "Pix",
   dinheiro: "Dinheiro",
-  cartao_credito: "Cartão de Crédito",
-  cartao_debito: "Cartão de Débito",
-  transferencia: "Transferência Bancária",
+  cartao_credito: "Cartão de crédito",
+  cartao_debito: "Cartão de débito",
+  transferencia: "Transferência bancária",
 };
 
 function formatBrl(cents: number): string {
@@ -49,6 +59,18 @@ function formatDatePtBr(iso: string): string {
   }
 }
 
+const INPUT_STYLE: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "10px 12px",
+  borderRadius: "10px",
+  border: "1px solid #D3CEC2",
+  backgroundColor: "#F7F6F2",
+  color: "#161614",
+  fontSize: "14px",
+  outline: "none",
+};
+
 export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
   const [reviewed, setReviewed] = useState(Boolean(receipt.reviewed_at));
   const [stars, setStars] = useState(5);
@@ -60,7 +82,9 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
   );
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "ok" | "err"; text: string } | null>(
+    null,
+  );
 
   function toggleTag(tag: string) {
     setSelectedTags((prev) =>
@@ -86,7 +110,7 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
       setReviewed(true);
       setFeedback({
         tone: "ok",
-        text: "Avaliação Verificada registrada! Obrigado por indicar este profissional aos seus vizinhos.",
+        text: "Avaliação verificada registrada. Obrigado por ajudar outros moradores do bairro.",
       });
     } catch (err) {
       setFeedback({
@@ -100,46 +124,86 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
 
   const location = [business.neighborhood, business.city, business.state]
     .filter(Boolean)
-    .join(" • ");
+    .join(" · ");
 
   return (
     <div
       style={{
         minHeight: "100vh",
-        backgroundColor: "#0B1014",
-        color: "#F8FAFC",
-        fontFamily: "var(--font-inter, Inter, system-ui, sans-serif)",
-        padding: "24px 16px 64px",
+        backgroundColor: "#F7F6F2",
+        color: "#161614",
+        fontFamily: "var(--fs-font-sans)",
       }}
     >
+      {/* Quiet Top Bar */}
+      <header
+        style={{
+          borderBottom: "1px solid #E4E1D8",
+          backgroundColor: "rgba(247, 246, 242, 0.94)",
+          backdropFilter: "blur(10px)",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: "560px",
+            margin: "0 auto",
+            padding: "12px 16px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+          }}
+        >
+          <BrandMark href="/" size={24} />
+          <Link
+            href="/profissionais"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              fontSize: "13px",
+              fontWeight: 500,
+              color: "#5B584F",
+              textDecoration: "none",
+            }}
+          >
+            <ArrowLeft size={14} strokeWidth={1.75} />
+            Mapa do bairro
+          </Link>
+        </div>
+      </header>
+
       <main
         style={{
           maxWidth: "560px",
           margin: "0 auto",
+          padding: "28px 16px 72px",
           display: "grid",
           gap: "20px",
         }}
       >
-        {/* Printable Digital Receipt Card */}
+        {/* Tactile Paper Digital Receipt */}
         <article
           style={{
             backgroundColor: "#FFFFFF",
-            color: "#0F172A",
-            borderRadius: "20px",
+            color: "#161614",
+            borderRadius: "16px",
+            border: "1px solid #E4E1D8",
             padding: "24px",
-            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.4)",
+            boxShadow: "0 10px 28px rgba(22, 22, 20, 0.05)",
             display: "grid",
-            gap: "18px",
+            gap: "20px",
           }}
         >
           <div
             style={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "flex-start",
               justifyContent: "space-between",
               gap: "12px",
-              borderBottom: "1px dashed #CBD5E1",
+              borderBottom: "1px dashed #D3CEC2",
               paddingBottom: "16px",
+              flexWrap: "wrap",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -148,26 +212,28 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
                   src={business.logo_url}
                   alt={business.display_name}
                   style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "12px",
+                    width: "44px",
+                    height: "44px",
+                    borderRadius: "10px",
                     objectFit: "cover",
-                    border: "1px solid #E2E8F0",
+                    border: "1px solid #E4E1D8",
                   }}
                 />
               ) : (
                 <div
                   style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "12px",
-                    backgroundColor: business.brand_primary || "#22C55E",
+                    width: "44px",
+                    height: "44px",
+                    borderRadius: "10px",
+                    backgroundColor: "#161614",
                     color: "#FFFFFF",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontWeight: 800,
-                    fontSize: "18px",
+                    fontFamily: "var(--fs-font-display)",
+                    fontWeight: 600,
+                    fontSize: "16px",
+                    flexShrink: 0,
                   }}
                 >
                   {business.display_name.slice(0, 2).toUpperCase()}
@@ -176,34 +242,48 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
               <div>
                 <span
                   style={{
-                    fontSize: "11px",
-                    fontWeight: 800,
-                    letterSpacing: "0.08em",
-                    color: "#15803D",
-                    textTransform: "uppercase",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    color: "#157F56",
                   }}
                 >
-                  RECIBO DIGITAL DE SERVIÇO
+                  Recibo digital de serviço
                 </span>
-                <h1 style={{ margin: "2px 0 0", fontSize: "19px", fontWeight: 800 }}>
+                <h1
+                  style={{
+                    margin: "2px 0 0",
+                    fontFamily: "var(--fs-font-display)",
+                    fontSize: "19px",
+                    fontWeight: 600,
+                    color: "#161614",
+                  }}
+                >
                   {business.display_name}
                 </h1>
                 {location && (
-                  <div style={{ fontSize: "12px", color: "#64748B" }}>{location}</div>
+                  <div style={{ fontSize: "12px", color: "#5B584F", marginTop: "2px" }}>
+                    {location}
+                  </div>
                 )}
               </div>
             </div>
 
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "11px", color: "#64748B", fontWeight: 600 }}>
-                CÓDIGO
+              <div style={{ fontSize: "11px", color: "#858075", fontWeight: 500 }}>
+                Código
               </div>
               <div
                 style={{
-                  fontSize: "14px",
-                  fontWeight: 800,
-                  fontFamily: "monospace",
-                  color: "#0F172A",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  fontFamily: "var(--fs-font-mono)",
+                  fontVariantNumeric: "tabular-nums",
+                  color: "#161614",
+                  backgroundColor: "#F7F6F2",
+                  border: "1px solid #E4E1D8",
+                  padding: "3px 8px",
+                  borderRadius: "6px",
+                  marginTop: "2px",
                 }}
               >
                 {receipt.receipt_code}
@@ -211,71 +291,105 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
             </div>
           </div>
 
+          {/* Amount block */}
           <div
             style={{
               padding: "16px",
-              borderRadius: "14px",
-              backgroundColor: "#F0FDF4",
-              border: "1px solid #BBF7D0",
+              borderRadius: "12px",
+              backgroundColor: "#F7F6F2",
+              border: "1px solid #E4E1D8",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
               flexWrap: "wrap",
-              gap: "8px",
+              gap: "12px",
             }}
           >
             <div>
-              <div style={{ fontSize: "12px", color: "#166534", fontWeight: 600 }}>
+              <div style={{ fontSize: "12px", color: "#5B584F", fontWeight: 500 }}>
                 Valor recebido
               </div>
-              <div style={{ fontSize: "28px", fontWeight: 800, color: "#14532D" }}>
+              <div
+                style={{
+                  fontFamily: "var(--fs-font-mono)",
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: "28px",
+                  fontWeight: 500,
+                  color: "#161614",
+                  marginTop: "2px",
+                }}
+              >
                 {formatBrl(receipt.amount_cents)}
               </div>
             </div>
             <span
               style={{
-                padding: "6px 12px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                padding: "5px 10px",
                 borderRadius: "999px",
-                backgroundColor: "#16A34A",
-                color: "#FFFFFF",
+                backgroundColor: "#EAF5F0",
+                border: "1px solid #C7E5D8",
+                color: "#0F5E40",
                 fontSize: "12px",
-                fontWeight: 700,
+                fontWeight: 600,
               }}
             >
-              ✓ Pago via {PAYMENT_LABELS[receipt.payment_method] ?? receipt.payment_method}
+              <Check size={13} strokeWidth={2} />
+              Pago via {PAYMENT_LABELS[receipt.payment_method] ?? receipt.payment_method}
             </span>
           </div>
 
+          {/* Details list */}
           <dl
             style={{
               margin: 0,
               display: "grid",
-              gap: "10px",
+              gap: "12px",
               fontSize: "14px",
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
-              <dt style={{ color: "#64748B" }}>Recebido de</dt>
-              <dd style={{ margin: 0, fontWeight: 700, textAlign: "right" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "16px" }}>
+              <dt style={{ color: "#858075" }}>Recebido de</dt>
+              <dd style={{ margin: 0, fontWeight: 600, color: "#161614", textAlign: "right" }}>
                 {receipt.customer_name}
               </dd>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
-              <dt style={{ color: "#64748B" }}>Referente a</dt>
-              <dd style={{ margin: 0, fontWeight: 700, textAlign: "right" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "16px" }}>
+              <dt style={{ color: "#858075" }}>Referente a</dt>
+              <dd style={{ margin: 0, fontWeight: 500, color: "#161614", textAlign: "right" }}>
                 {receipt.service_description}
               </dd>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
-              <dt style={{ color: "#64748B" }}>Data / Hora</dt>
-              <dd style={{ margin: 0, fontWeight: 600, textAlign: "right" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "16px" }}>
+              <dt style={{ color: "#858075" }}>Data e hora</dt>
+              <dd
+                style={{
+                  margin: 0,
+                  fontFamily: "var(--fs-font-mono)",
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: "13px",
+                  color: "#3E3C36",
+                  textAlign: "right",
+                }}
+              >
                 {formatDatePtBr(receipt.issued_at)}
               </dd>
             </div>
             {receipt.issuer_document && (
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
-                <dt style={{ color: "#64748B" }}>CPF / CNPJ do prestador</dt>
-                <dd style={{ margin: 0, fontWeight: 600, textAlign: "right" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "16px" }}>
+                <dt style={{ color: "#858075" }}>CPF / CNPJ</dt>
+                <dd
+                  style={{
+                    margin: 0,
+                    fontFamily: "var(--fs-font-mono)",
+                    fontVariantNumeric: "tabular-nums",
+                    fontSize: "13px",
+                    color: "#3E3C36",
+                    textAlign: "right",
+                  }}
+                >
                   {receipt.issuer_document}
                 </dd>
               </div>
@@ -284,94 +398,136 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
               <div
                 style={{
                   marginTop: "4px",
-                  padding: "10px 12px",
+                  padding: "12px",
                   borderRadius: "10px",
-                  backgroundColor: "#F8FAFC",
-                  border: "1px solid #E2E8F0",
+                  backgroundColor: "#F7F6F2",
+                  border: "1px solid #E4E1D8",
                   fontSize: "13px",
-                  color: "#475569",
+                  color: "#5B584F",
+                  lineHeight: 1.5,
                 }}
               >
-                <strong>Observações:</strong> {receipt.notes}
+                <strong style={{ color: "#161614", fontWeight: 600 }}>Observações:</strong>{" "}
+                {receipt.notes}
               </div>
             )}
           </dl>
 
+          {/* Actions */}
           <div
             style={{
               display: "flex",
               gap: "10px",
               flexWrap: "wrap",
-              paddingTop: "12px",
-              borderTop: "1px solid #E2E8F0",
+              paddingTop: "16px",
+              borderTop: "1px solid #F0EFEA",
             }}
           >
             <button
               type="button"
               onClick={() => window.print()}
               style={{
-                flex: 1,
-                padding: "11px 14px",
+                flex: "1 1 170px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                padding: "10px 14px",
                 borderRadius: "10px",
-                border: "1px solid #CBD5E1",
+                border: "1px solid #D3CEC2",
                 backgroundColor: "#FFFFFF",
-                color: "#0F172A",
-                fontWeight: 700,
+                color: "#161614",
+                fontWeight: 600,
                 fontSize: "13px",
                 cursor: "pointer",
               }}
             >
-              🖨️ Imprimir / Salvar PDF
+              <Printer size={15} strokeWidth={1.75} />
+              Imprimir ou PDF
             </button>
             <Link
               href={`/p/${business.slug}`}
               style={{
-                flex: 1,
-                textAlign: "center",
-                padding: "11px 14px",
+                flex: "1 1 170px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                padding: "10px 14px",
                 borderRadius: "10px",
-                backgroundColor: "#0F172A",
+                backgroundColor: "#161614",
                 color: "#FFFFFF",
-                fontWeight: 700,
+                fontWeight: 600,
                 fontSize: "13px",
                 textDecoration: "none",
               }}
             >
-              Ver Perfil / Agendar Novamente
+              Ver perfil do profissional
+              <ExternalLink size={14} strokeWidth={1.75} />
             </Link>
           </div>
 
-          <p style={{ margin: 0, fontSize: "11px", color: "#94A3B8", textAlign: "center" }}>
-            Comprovante digital de prestação de serviço emitido via FlowSyncApps (não substitui Nota Fiscal de Serviços — NFS-e).
+          <p
+            style={{
+              margin: 0,
+              fontSize: "11px",
+              color: "#858075",
+              textAlign: "center",
+              lineHeight: 1.5,
+            }}
+          >
+            Comprovante digital emitido via FlowSyncApps. Não substitui Nota
+            Fiscal de Serviços (NFS-e).
           </p>
         </article>
 
-        {/* Verified Service Review Box (Viral Retention Loop!) */}
+        {/* Verified Service Review Box */}
         <section
           style={{
-            backgroundColor: "#131A20",
-            border: "1px solid rgba(34, 197, 94, 0.35)",
-            borderRadius: "20px",
-            padding: "22px",
+            backgroundColor: "#FFFFFF",
+            border: "1px solid #C7E5D8",
+            borderRadius: "16px",
+            padding: "24px",
             display: "grid",
-            gap: "14px",
+            gap: "16px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
-            <h2 style={{ margin: 0, fontSize: "19px", color: "#FFFFFF" }}>
-              ⭐ Como foi o atendimento?
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              flexWrap: "wrap",
+            }}
+          >
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "var(--fs-font-display)",
+                fontSize: "19px",
+                fontWeight: 600,
+                color: "#161614",
+              }}
+            >
+              Como foi o atendimento?
             </h2>
             <span
               style={{
-                fontSize: "11px",
-                fontWeight: 800,
-                padding: "4px 9px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                fontSize: "12px",
+                fontWeight: 600,
+                padding: "4px 10px",
                 borderRadius: "999px",
-                backgroundColor: "rgba(34, 197, 94, 0.16)",
-                color: "#4ADE80",
+                backgroundColor: "#EAF5F0",
+                border: "1px solid #C7E5D8",
+                color: "#0F5E40",
               }}
             >
-              ✓ SERVIÇO VERIFICADO
+              <BadgeCheck size={14} strokeWidth={1.85} />
+              Serviço verificado
             </span>
           </div>
 
@@ -380,53 +536,67 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
               style={{
                 padding: "16px",
                 borderRadius: "12px",
-                backgroundColor: "rgba(34, 197, 94, 0.14)",
-                border: "1px solid rgba(34, 197, 94, 0.35)",
-                color: "#86EFAC",
+                backgroundColor: "#EAF5F0",
+                border: "1px solid #C7E5D8",
+                color: "#0F5E40",
                 fontSize: "14px",
-                fontWeight: 600,
-                lineHeight: 1.5,
+                fontWeight: 500,
+                lineHeight: 1.55,
               }}
             >
               {feedback?.text ??
-                "✓ Este recibo já possui uma avaliação verificada registrada! Obrigado por fortalecer profissionais de confiança no bairro."}
+                "Este recibo já possui uma avaliação verificada registrada. Obrigado por fortalecer profissionais de confiança no bairro."}
             </div>
           ) : (
             <form onSubmit={handleVerifiedReviewSubmit} style={{ display: "grid", gap: "12px" }}>
-              <p style={{ margin: 0, fontSize: "13px", color: "#94A3B8" }}>
-                Sua nota ganha o selo <strong>Serviço Verificado</strong> e ajuda outros moradores do bairro a escolherem com segurança.
+              <p style={{ margin: 0, fontSize: "13px", color: "#5B584F", lineHeight: 1.5 }}>
+                Sua nota recebe o selo <strong style={{ color: "#161614" }}>Serviço verificado</strong>{" "}
+                e ajuda moradores do bairro a escolherem com segurança.
               </p>
 
               {/* Stars */}
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                 {[1, 2, 3, 4, 5].map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setStars(s)}
+                    aria-label={`${s} estrelas`}
                     style={{
-                      fontSize: "28px",
                       background: "transparent",
                       border: "none",
                       cursor: "pointer",
-                      color: s <= stars ? "#FBBF24" : "#334155",
-                      padding: 0,
+                      padding: "2px",
                     }}
                   >
-                    ★
+                    <Star
+                      size={24}
+                      fill={s <= stars ? "#B45309" : "transparent"}
+                      color={s <= stars ? "#B45309" : "#D3CEC2"}
+                      strokeWidth={1.65}
+                    />
                   </button>
                 ))}
-                <span style={{ fontSize: "13px", fontWeight: 700, color: "#FBBF24", marginLeft: "4px" }}>
+                <span
+                  style={{
+                    fontFamily: "var(--fs-font-mono)",
+                    fontVariantNumeric: "tabular-nums",
+                    fontSize: "14px",
+                    fontWeight: 500,
+                    color: "#161614",
+                    marginLeft: "6px",
+                  }}
+                >
                   {stars}.0
                 </span>
               </div>
 
               {/* Praise Tags */}
-              <div style={{ display: "grid", gap: "6px" }}>
-                <span style={{ fontSize: "12px", color: "#CBD5E1", fontWeight: 600 }}>
-                  O que você mais gostou? (toque para marcar)
+              <div style={{ display: "grid", gap: "8px" }}>
+                <span style={{ fontSize: "12px", color: "#5B584F", fontWeight: 500 }}>
+                  O que você mais elogia
                 </span>
-                <div style={{ display: "flex", gap: "7px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                   {REVIEW_PRAISE_TAGS.map((tag) => {
                     const active = selectedTags.includes(tag);
                     return (
@@ -435,21 +605,20 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
                         type="button"
                         onClick={() => toggleTag(tag)}
                         style={{
-                          padding: "7px 11px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          padding: "6px 11px",
                           borderRadius: "999px",
-                          border: active
-                            ? "1.5px solid #22C55E"
-                            : "1px solid rgba(148, 163, 184, 0.25)",
-                          backgroundColor: active
-                            ? "rgba(34, 197, 94, 0.18)"
-                            : "#0B1014",
-                          color: active ? "#4ADE80" : "#CBD5E1",
+                          border: active ? "1px solid #157F56" : "1px solid #E4E1D8",
+                          backgroundColor: active ? "#EAF5F0" : "#F7F6F2",
+                          color: active ? "#0F5E40" : "#5B584F",
                           fontSize: "12px",
-                          fontWeight: 700,
+                          fontWeight: active ? 600 : 500,
                           cursor: "pointer",
                         }}
                       >
-                        {active ? "✓ " : ""}
+                        {active && <Check size={12} strokeWidth={2} />}
                         {tag}
                       </button>
                     );
@@ -464,69 +633,55 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 placeholder="Seu nome"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                style={INPUT_STYLE}
               />
 
-              <input
-                type="tel"
-                required
-                value={authorPhone}
-                onChange={(e) => setAuthorPhone(e.target.value)}
-                placeholder="Seu WhatsApp com DDD (apenas antifraude, não aparece)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
-              />
+              <div>
+                <input
+                  type="tel"
+                  required
+                  value={authorPhone}
+                  onChange={(e) => setAuthorPhone(e.target.value)}
+                  placeholder="Seu WhatsApp com DDD"
+                  style={INPUT_STYLE}
+                />
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    fontSize: "11px",
+                    color: "#858075",
+                    marginTop: "5px",
+                  }}
+                >
+                  <Lock size={11} strokeWidth={1.75} />
+                  Usado apenas como antifraude. Nunca aparece publicamente.
+                </span>
+              </div>
 
               <input
                 type="text"
                 value={authorNeighborhood}
                 onChange={(e) => setAuthorNeighborhood(e.target.value)}
                 placeholder="Seu bairro (opcional)"
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                }}
+                style={INPUT_STYLE}
               />
 
               <textarea
                 rows={2}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Conte em 1 frase como foi o serviço (opcional)..."
-                style={{
-                  padding: "11px 13px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(148, 163, 184, 0.22)",
-                  backgroundColor: "#0B1014",
-                  color: "#FFFFFF",
-                  fontSize: "14px",
-                  resize: "none",
-                }}
+                placeholder="Conte em uma frase como foi o serviço (opcional)"
+                style={{ ...INPUT_STYLE, resize: "none" }}
               />
 
               {feedback && (
                 <div
                   style={{
                     fontSize: "13px",
-                    fontWeight: 600,
-                    color: feedback.tone === "ok" ? "#4ADE80" : "#F87171",
+                    fontWeight: 500,
+                    color: feedback.tone === "ok" ? "#0F5E40" : "#B91C1C",
                   }}
                 >
                   {feedback.text}
@@ -537,19 +692,17 @@ export function ReceiptViewer({ receipt, business }: ReceiptViewerProps) {
                 type="submit"
                 disabled={submitting}
                 style={{
-                  padding: "13px",
+                  padding: "12px 16px",
                   borderRadius: "10px",
                   border: "none",
-                  backgroundColor: "#22C55E",
-                  color: "#06120A",
-                  fontWeight: 800,
+                  backgroundColor: "#157F56",
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   fontSize: "14px",
                   cursor: submitting ? "wait" : "pointer",
                 }}
               >
-                {submitting
-                  ? "Registrando avaliação..."
-                  : "Enviar Avaliação Verificada ⭐"}
+                {submitting ? "Registrando avaliação..." : "Enviar avaliação verificada"}
               </button>
             </form>
           )}

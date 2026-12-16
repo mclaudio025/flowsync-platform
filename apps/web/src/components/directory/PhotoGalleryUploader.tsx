@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Camera, Plus, X } from "lucide-react";
 
 interface PhotoGalleryUploaderProps {
   logoUrl: string | null;
@@ -45,13 +46,11 @@ async function compressImageFile(
         }
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Prefer WebP for lightweight 4G delivery; fallback to JPEG
         let dataUrl = canvas.toDataURL("image/webp", quality);
         if (!dataUrl.startsWith("data:image/webp")) {
           dataUrl = canvas.toDataURL("image/jpeg", quality);
         }
 
-        // Extra pass if still above ~180 KB string budget
         if (dataUrl.length > 220_000) {
           dataUrl = canvas.toDataURL("image/jpeg", 0.58);
         }
@@ -85,7 +84,7 @@ export function PhotoGalleryUploader({
     try {
       const compressed = await compressImageFile(file, 360, 0.78);
       onChangeLogo(compressed);
-      setNotice("Foto de perfil otimizada! Clique em Salvar Perfil abaixo.");
+      setNotice("Foto de perfil otimizada. Clique em salvar perfil abaixo.");
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Erro ao processar foto.");
     } finally {
@@ -114,7 +113,7 @@ export function PhotoGalleryUploader({
       }
       onChangeGallery([...galleryPhotos, ...added]);
       setNotice(
-        `${added.length} ${added.length === 1 ? "foto otimizada" : "fotos otimizadas"} para 4G! Clique em Salvar Perfil.`,
+        `${added.length} ${added.length === 1 ? "foto otimizada" : "fotos otimizadas"} para 4G. Clique em salvar perfil.`,
       );
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Erro ao processar foto.");
@@ -129,19 +128,30 @@ export function PhotoGalleryUploader({
     <div
       style={{
         display: "grid",
-        gap: "14px",
+        gap: "16px",
         padding: "16px",
         borderRadius: "12px",
-        border: "1px solid #E2E8F0",
-        backgroundColor: "#F8FAFC",
+        border: "1px solid #E4E1D8",
+        backgroundColor: "#F7F6F2",
       }}
     >
       <div>
-        <strong style={{ fontSize: "14px", color: "#0F172A", display: "block" }}>
-          📷 Foto de Perfil / Fachada e até 3 Fotos de Trabalhos Reais
+        <strong
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            fontSize: "14px",
+            fontWeight: 600,
+            color: "#161614",
+          }}
+        >
+          <Camera size={15} color="#157F56" strokeWidth={1.8} />
+          Foto de perfil ou fachada e até 3 fotos de trabalho
         </strong>
-        <span style={{ fontSize: "12px", color: "#64748B" }}>
-          Perfis com foto do rosto, fachada ou trabalhos feitos passam 3x mais confiança no mapa. Otimizamos automaticamente para abrir rápido no 4G.
+        <span style={{ display: "block", fontSize: "12px", color: "#5B584F", marginTop: "3px" }}>
+          Perfis com fotos reais geram mais confiança no mapa. As imagens são
+          otimizadas automaticamente para carregar rápido no celular.
         </span>
       </div>
 
@@ -156,17 +166,17 @@ export function PhotoGalleryUploader({
       >
         <div
           style={{
-            width: "72px",
-            height: "72px",
-            borderRadius: "16px",
+            width: "64px",
+            height: "64px",
+            borderRadius: "12px",
             overflow: "hidden",
-            backgroundColor: "#E2E8F0",
-            border: "1px solid #CBD5E1",
+            backgroundColor: "#EAE8E1",
+            border: "1px solid #D3CEC2",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
-            fontSize: "24px",
+            color: "#858075",
           }}
         >
           {logoUrl ? (
@@ -176,7 +186,7 @@ export function PhotoGalleryUploader({
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           ) : (
-            "📷"
+            <Camera size={22} strokeWidth={1.5} />
           )}
         </div>
 
@@ -186,17 +196,17 @@ export function PhotoGalleryUploader({
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
-              padding: "9px 13px",
-              borderRadius: "9px",
-              backgroundColor: "#0F172A",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              backgroundColor: "#161614",
               color: "#FFFFFF",
               fontSize: "12px",
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: disabled || busy ? "not-allowed" : "pointer",
               opacity: disabled || busy ? 0.6 : 1,
             }}
           >
-            {logoUrl ? "Trocar foto de perfil" : "Escolher foto de perfil / rosto"}
+            {logoUrl ? "Trocar foto de perfil" : "Escolher foto de perfil"}
             <input
               type="file"
               accept="image/*"
@@ -210,13 +220,13 @@ export function PhotoGalleryUploader({
               type="button"
               onClick={() => onChangeLogo(null)}
               style={{
-                padding: "8px 10px",
+                padding: "8px 12px",
                 borderRadius: "8px",
-                border: "1px solid #CBD5E1",
+                border: "1px solid #D3CEC2",
                 backgroundColor: "#FFFFFF",
                 color: "#B91C1C",
                 fontSize: "12px",
-                fontWeight: 600,
+                fontWeight: 500,
                 cursor: "pointer",
               }}
             >
@@ -227,28 +237,38 @@ export function PhotoGalleryUploader({
       </div>
 
       {/* Portfolio / Service Photos (max 3) */}
-      <div style={{ display: "grid", gap: "8px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "12px", fontWeight: 700, color: "#334155" }}>
-            Fotos dos seus trabalhos / oficina / espaço ({galleryPhotos.length}/3)
+      <div style={{ display: "grid", gap: "10px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "8px",
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ fontSize: "12px", fontWeight: 600, color: "#3E3C36" }}>
+            Fotos de trabalhos, oficina ou espaço ({galleryPhotos.length}/3)
           </span>
           {galleryPhotos.length < 3 && !disabled && (
             <label
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "6px",
+                gap: "5px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #16A34A",
-                backgroundColor: "rgba(22, 163, 74, 0.1)",
-                color: "#15803D",
+                border: "1px solid #C7E5D8",
+                backgroundColor: "#EAF5F0",
+                color: "#0F5E40",
                 fontSize: "12px",
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: busy ? "wait" : "pointer",
               }}
             >
-              + Adicionar foto ({3 - galleryPhotos.length} restante{3 - galleryPhotos.length === 1 ? "" : "s"})
+              <Plus size={14} strokeWidth={2} />
+              Adicionar foto ({3 - galleryPhotos.length}{" "}
+              {3 - galleryPhotos.length === 1 ? "restante" : "restantes"})
               <input
                 type="file"
                 accept="image/*"
@@ -277,8 +297,8 @@ export function PhotoGalleryUploader({
                   aspectRatio: "4 / 3",
                   borderRadius: "10px",
                   overflow: "hidden",
-                  border: "1px solid #CBD5E1",
-                  backgroundColor: "#E2E8F0",
+                  border: "1px solid #D3CEC2",
+                  backgroundColor: "#EAE8E1",
                 }}
               >
                 <img
@@ -301,14 +321,15 @@ export function PhotoGalleryUploader({
                       height: "24px",
                       borderRadius: "999px",
                       border: "none",
-                      backgroundColor: "rgba(15, 23, 42, 0.85)",
+                      backgroundColor: "rgba(22, 22, 20, 0.82)",
                       color: "#FFFFFF",
-                      fontSize: "12px",
-                      fontWeight: 800,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                       cursor: "pointer",
                     }}
                   >
-                    ✕
+                    <X size={13} strokeWidth={2} />
                   </button>
                 )}
               </div>
@@ -317,7 +338,7 @@ export function PhotoGalleryUploader({
         )}
       </div>
 
-      {/* Image Rights Declaration (Dra. Beatriz LGPD/Copyright compliance) */}
+      {/* Image Rights Declaration */}
       {hasAnyPhoto && (
         <label
           style={{
@@ -325,8 +346,8 @@ export function PhotoGalleryUploader({
             alignItems: "flex-start",
             gap: "8px",
             fontSize: "12px",
-            color: "#334155",
-            lineHeight: 1.45,
+            color: "#5B584F",
+            lineHeight: 1.5,
           }}
         >
           <input
@@ -337,13 +358,15 @@ export function PhotoGalleryUploader({
             style={{ marginTop: "2px" }}
           />
           <span>
-            Declaro que as fotos enviadas são reais do meu trabalho/estabelecimento e possuo autoria e autorização de imagem de eventuais pessoas retratadas.
+            Declaro que as fotos enviadas são reais do meu trabalho ou
+            estabelecimento e possuo autoria e autorização de imagem de pessoas
+            eventualmente retratadas.
           </span>
         </label>
       )}
 
       {notice && (
-        <div style={{ fontSize: "12px", fontWeight: 600, color: "#0F766E" }}>
+        <div style={{ fontSize: "12px", fontWeight: 500, color: "#157F56" }}>
           {notice}
         </div>
       )}

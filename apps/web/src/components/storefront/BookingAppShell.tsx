@@ -17,6 +17,16 @@ import {
   type TimeSlot,
 } from "@flowsync/shared-types";
 import {
+  BadgeCheck,
+  Check,
+  Lock,
+  Map as MapIcon,
+  MessageCircle,
+  Star,
+  ThumbsUp,
+  X,
+} from "lucide-react";
+import {
   IconBriefcase,
   IconCalendar,
   IconCheck,
@@ -136,40 +146,40 @@ function initials(name: string): string {
 function getThemePalette(preset: StorefrontThemePreset, brandPrimary: string) {
   if (preset === "classic_light") {
     return {
-      canvas: "#FAF8F4",
+      canvas: "#F7F6F2",
       surface: "#FFFFFF",
-      surfaceAlt: "#F2EFE8",
-      border: "#E6DFD1",
-      ink: "#1A1918",
-      inkMuted: "#6B655B",
-      accent: brandPrimary || "#9E7735",
+      surfaceAlt: "#F0EFEA",
+      border: "#E4E1D8",
+      ink: "#161614",
+      inkMuted: "#5B584F",
+      accent: brandPrimary || "#157F56",
       accentText: "#FFFFFF",
       navBg: "#FFFFFF",
     };
   }
   if (preset === "modern_blue") {
     return {
-      canvas: "#F7F9FC",
+      canvas: "#F7F6F2",
       surface: "#FFFFFF",
-      surfaceAlt: "#EEF2F8",
-      border: "#E4E8F0",
-      ink: "#172033",
-      inkMuted: "#667085",
-      accent: brandPrimary || "#3157D5",
+      surfaceAlt: "#F0EFEA",
+      border: "#E4E1D8",
+      ink: "#161614",
+      inkMuted: "#5B584F",
+      accent: brandPrimary || "#157F56",
       accentText: "#FFFFFF",
       navBg: "#FFFFFF",
     };
   }
   return {
-    canvas: "#0E0E11",
-    surface: "#17171C",
-    surfaceAlt: "#202028",
-    border: "#2B2B35",
-    ink: "#F5F2EB",
-    inkMuted: "#A8A295",
+    canvas: "#111110",
+    surface: "#191917",
+    surfaceAlt: "#22221F",
+    border: "#2E2E2A",
+    ink: "#F4F3EE",
+    inkMuted: "#A19E94",
     accent: brandPrimary || "#C99746",
-    accentText: "#12100C",
-    navBg: "#131318",
+    accentText: "#161614",
+    navBg: "#151513",
   };
 }
 
@@ -729,45 +739,54 @@ export function BookingAppShell(props: BookingAppShellProps) {
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 {indCount > 0 ? (
                   <span
+                    className="fs-tabular"
                     style={{
-                      fontSize: "11px",
-                      fontWeight: 800,
-                      letterSpacing: "0.04em",
-                      padding: "4px 9px",
-                      borderRadius: "999px",
-                      backgroundColor: "rgba(34, 197, 94, 0.16)",
-                      color: "#16A34A",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      padding: "4px 10px",
+                      borderRadius: "6px",
+                      backgroundColor: "rgba(21, 127, 86, 0.12)",
+                      border: "1px solid rgba(21, 127, 86, 0.25)",
+                      color: "#157F56",
                     }}
                   >
-                    👍 INDICADO POR VIZINHOS • ★ {(indRatingAvg || 5).toFixed(1)} ({indCount})
+                    <Star size={12} fill="#B45309" color="#B45309" strokeWidth={1.5} />
+                    Indicado por vizinhos · {(indRatingAvg || 5).toFixed(1)} ({indCount})
                   </span>
                 ) : null}
 
                 {props.visitFeeLabel ? (
                   <span
                     style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      padding: "4px 9px",
-                      borderRadius: "999px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      padding: "4px 10px",
+                      borderRadius: "6px",
                       backgroundColor: palette.surfaceAlt,
                       border: `1px solid ${palette.border}`,
                       color: palette.inkMuted,
                     }}
                   >
-                    💬 {props.visitFeeLabel}
+                    {props.visitFeeLabel}
                   </span>
                 ) : null}
 
                 {props.availableThisWeek !== false ? (
                   <span
                     style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      color: "#16A34A",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      fontSize: "12px",
+                      fontWeight: 500,
+                      color: "#157F56",
                     }}
                   >
-                    ✓ Disponível esta semana
+                    <Check size={13} strokeWidth={2} />
+                    Disponível esta semana
                   </span>
                 ) : null}
 
@@ -777,13 +796,17 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     href="/profissionais"
                     style={{
                       marginLeft: "auto",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
                       fontSize: "12px",
-                      fontWeight: 600,
+                      fontWeight: 500,
                       color: palette.inkMuted,
                       textDecoration: "none",
                     }}
                   >
-                    🗺️ Ver no Mapa
+                    <MapIcon size={14} strokeWidth={1.7} />
+                    Ver no mapa
                   </Link>
                 ) : null}
               </div>
@@ -791,25 +814,26 @@ export function BookingAppShell(props: BookingAppShellProps) {
               <h2
                 style={{
                   margin: 0,
-                  fontSize: "clamp(24px, 4vw, 34px)",
-                  fontWeight: 700,
-                  letterSpacing: "-0.025em",
-                  lineHeight: 1.15,
-                  maxWidth: "22ch",
+                  fontFamily: "var(--fs-font-display)",
+                  fontSize: "clamp(24px, 3.8vw, 34px)",
+                  fontWeight: 600,
+                  letterSpacing: "-0.03em",
+                  lineHeight: 1.12,
+                  maxWidth: "24ch",
                 }}
               >
                 {props.serviceMode === "quote"
-                  ? "Peça seu orçamento rápido direto pelo WhatsApp."
+                  ? "Peça seu orçamento rápido direto pelo WhatsApp"
                   : isPetStore
-                    ? "Reserve o banho e tosa do seu pet em menos de 1 minuto."
+                    ? "Reserve o banho e tosa do seu pet em menos de 1 minuto"
                     : props.serviceModes?.includes("domicilio") &&
                         !props.serviceModes?.includes("online")
-                      ? "Agende seu atendimento em domicílio em menos de 1 minuto."
+                      ? "Agende seu atendimento em domicílio em menos de 1 minuto"
                       : props.businessCategory === "ProfessionalService"
-                        ? "Agende seu atendimento em menos de 1 minuto."
+                        ? "Agende seu atendimento em menos de 1 minuto"
                         : isLiberalPro
-                          ? "Agende sua consulta presencial ou online em menos de 1 minuto."
-                          : "Reserve seu próximo horário em menos de 1 minuto."}
+                          ? "Agende sua consulta presencial ou online em menos de 1 minuto"
+                          : "Reserve seu próximo horário em menos de 1 minuto"}
               </h2>
               <p
                 style={{
@@ -827,12 +851,12 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 <div
                   style={{
                     padding: "10px 14px",
-                    borderRadius: "10px",
-                    borderLeft: `3px solid ${palette.accent}`,
+                    borderRadius: "8px",
+                    borderLeft: `2px solid ${palette.accent}`,
                     backgroundColor: palette.surfaceAlt,
                     fontSize: "13px",
-                    fontStyle: "italic",
                     color: palette.ink,
+                    lineHeight: 1.5,
                   }}
                 >
                   &ldquo;{indHighlightQuote}&rdquo;
@@ -841,13 +865,13 @@ export function BookingAppShell(props: BookingAppShellProps) {
 
               {(props.serviceNeighborhoods?.length ?? 0) > 0 ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", fontSize: "12px", color: palette.inkMuted }}>
-                  <strong style={{ color: palette.ink }}>Bairros atendidos:</strong>
+                  <strong style={{ color: palette.ink, fontWeight: 600 }}>Bairros atendidos:</strong>
                   {props.serviceNeighborhoods!.map((nb) => (
                     <span
                       key={nb}
                       style={{
-                        padding: "3px 9px",
-                        borderRadius: "999px",
+                        padding: "3px 8px",
+                        borderRadius: "6px",
                         border: `1px solid ${palette.border}`,
                         backgroundColor: palette.surfaceAlt,
                       }}
@@ -869,17 +893,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       justifyContent: "center",
                       gap: "8px",
                       flex: "1 1 180px",
-                      padding: "13px 20px",
+                      padding: "12px 18px",
                       borderRadius: "10px",
                       border: "none",
-                      backgroundColor: "#22C55E",
-                      color: "#06120A",
+                      backgroundColor: "#157F56",
+                      color: "#FFFFFF",
                       fontSize: "14px",
-                      fontWeight: 800,
+                      fontWeight: 600,
                       cursor: "pointer",
                     }}
                   >
-                    💬 Pedir Orçamento no WhatsApp
+                    <MessageCircle size={16} strokeWidth={1.75} />
+                    Pedir orçamento no WhatsApp
                   </button>
                 ) : null}
                 {props.serviceMode !== "quote" ? (
@@ -893,18 +918,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       justifyContent: "center",
                       gap: "8px",
                       flex: "1 1 170px",
-                      padding: "13px 20px",
+                      padding: "12px 18px",
                       borderRadius: "10px",
                       border: "none",
                       backgroundColor: palette.accent,
                       color: palette.accentText,
                       fontSize: "14px",
-                      fontWeight: 700,
+                      fontWeight: 600,
                       cursor: "pointer",
                     }}
                   >
-                    <IconCalendar size={17} color={palette.accentText} />
-                    Agendar Agora
+                    <IconCalendar size={16} color={palette.accentText} />
+                    Agendar agora
                   </button>
                 ) : null}
                 <button
@@ -919,17 +944,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     justifyContent: "center",
                     gap: "6px",
                     flex: "0 1 auto",
-                    padding: "13px 16px",
+                    padding: "12px 16px",
                     borderRadius: "10px",
                     border: `1px solid ${palette.border}`,
                     backgroundColor: "transparent",
                     color: palette.ink,
                     fontSize: "14px",
-                    fontWeight: 600,
+                    fontWeight: 500,
                     cursor: "pointer",
                   }}
                 >
-                  👍 Indicar
+                  <ThumbsUp size={15} strokeWidth={1.75} />
+                  Indicar
                 </button>
               </div>
 
@@ -942,7 +968,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     position: "fixed",
                     inset: 0,
                     zIndex: 1000,
-                    backgroundColor: "rgba(0, 0, 0, 0.72)",
+                    backgroundColor: "rgba(22, 22, 20, 0.56)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -955,41 +981,49 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     style={{
                       width: "100%",
                       maxWidth: "420px",
-                      borderRadius: "18px",
+                      borderRadius: "16px",
                       backgroundColor: palette.surface,
                       border: `1px solid ${palette.border}`,
-                      padding: "20px",
+                      padding: "24px",
                       color: palette.ink,
                       display: "grid",
-                      gap: "12px",
+                      gap: "14px",
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <strong style={{ fontSize: "17px" }}>👍 Indicar {props.displayName}</strong>
+                      <strong style={{ fontFamily: "var(--fs-font-display)", fontSize: "17px", fontWeight: 600 }}>
+                        Indicar {props.displayName}
+                      </strong>
                       <button
                         type="button"
                         onClick={() => setShowIndicateModal(false)}
-                        style={{ background: "transparent", border: "none", color: palette.inkMuted, fontSize: "18px", cursor: "pointer" }}
+                        aria-label="Fechar"
+                        style={{ background: "transparent", border: "none", color: palette.inkMuted, cursor: "pointer", padding: "4px" }}
                       >
-                        ✕
+                        <X size={18} strokeWidth={1.75} />
                       </button>
                     </div>
                     <form onSubmit={handleSubmitStorefrontIndication} style={{ display: "grid", gap: "10px" }}>
-                      <div style={{ display: "flex", gap: "6px" }}>
+                      <div style={{ display: "flex", gap: "4px" }}>
                         {[1, 2, 3, 4, 5].map((s) => (
                           <button
                             key={s}
                             type="button"
                             onClick={() => setIndStars(s)}
+                            aria-label={`${s} estrelas`}
                             style={{
-                              fontSize: "22px",
                               background: "transparent",
                               border: "none",
                               cursor: "pointer",
-                              color: s <= indStars ? "#EAB308" : palette.border,
+                              padding: "4px",
                             }}
                           >
-                            ★
+                            <Star
+                              size={22}
+                              fill={s <= indStars ? "#B45309" : "transparent"}
+                              color={s <= indStars ? "#B45309" : palette.border}
+                              strokeWidth={1.65}
+                            />
                           </button>
                         ))}
                       </div>
@@ -1008,21 +1042,24 @@ export function BookingAppShell(props: BookingAppShellProps) {
                                 )
                               }
                               style={{
-                                padding: "5px 9px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "4px",
+                                padding: "5px 10px",
                                 borderRadius: "999px",
                                 border: active
-                                  ? "1.5px solid #22C55E"
+                                  ? "1px solid #157F56"
                                   : `1px solid ${palette.border}`,
                                 backgroundColor: active
-                                  ? "rgba(34, 197, 94, 0.14)"
+                                  ? "rgba(21, 127, 86, 0.12)"
                                   : palette.surfaceAlt,
-                                color: active ? "#16A34A" : palette.inkMuted,
-                                fontSize: "11px",
-                                fontWeight: 700,
+                                color: active ? "#157F56" : palette.inkMuted,
+                                fontSize: "12px",
+                                fontWeight: active ? 600 : 500,
                                 cursor: "pointer",
                               }}
                             >
-                              {active ? "✓ " : ""}
+                              {active && <Check size={12} strokeWidth={2} />}
                               {tag}
                             </button>
                           );
@@ -1037,7 +1074,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         placeholder="Seu nome"
                         style={{
                           padding: "10px 12px",
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           border: `1px solid ${palette.border}`,
                           backgroundColor: palette.surfaceAlt,
                           color: palette.ink,
@@ -1050,20 +1087,30 @@ export function BookingAppShell(props: BookingAppShellProps) {
                           required
                           value={indPhone}
                           onChange={(e) => setIndPhone(e.target.value)}
-                          placeholder="Seu WhatsApp com DDD (ex.: 85 99999-0000)"
+                          placeholder="Seu WhatsApp com DDD"
                           style={{
                             width: "100%",
                             boxSizing: "border-box",
                             padding: "10px 12px",
-                            borderRadius: "8px",
+                            borderRadius: "10px",
                             border: `1px solid ${palette.border}`,
                             backgroundColor: palette.surfaceAlt,
                             color: palette.ink,
                             fontSize: "14px",
                           }}
                         />
-                        <span style={{ display: "block", fontSize: "11px", color: palette.inkMuted, marginTop: "4px" }}>
-                          🔒 Usado apenas como antifraude (1 indicação por número). Nunca aparece e não enviamos spam.
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            fontSize: "11px",
+                            color: palette.inkMuted,
+                            marginTop: "5px",
+                          }}
+                        >
+                          <Lock size={11} strokeWidth={1.75} />
+                          Usado apenas como antifraude (1 indicação por número). Nunca fica público.
                         </span>
                       </div>
                       <input
@@ -1073,7 +1120,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         placeholder="Seu bairro (opcional)"
                         style={{
                           padding: "10px 12px",
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           border: `1px solid ${palette.border}`,
                           backgroundColor: palette.surfaceAlt,
                           color: palette.ink,
@@ -1084,10 +1131,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         rows={2}
                         value={indComment}
                         onChange={(e) => setIndComment(e.target.value)}
-                        placeholder="Conte em 1 frase como foi o atendimento..."
+                        placeholder="Conte em uma frase como foi o atendimento"
                         style={{
                           padding: "10px 12px",
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           border: `1px solid ${palette.border}`,
                           backgroundColor: palette.surfaceAlt,
                           color: palette.ink,
@@ -1096,23 +1143,23 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         }}
                       />
                       {indMsg ? (
-                        <div style={{ fontSize: "13px", color: "#16A34A", fontWeight: 600 }}>{indMsg}</div>
+                        <div style={{ fontSize: "13px", color: "#157F56", fontWeight: 500 }}>{indMsg}</div>
                       ) : null}
                       <button
                         type="submit"
                         disabled={indSending}
                         style={{
-                          padding: "11px",
-                          borderRadius: "9px",
+                          padding: "11px 16px",
+                          borderRadius: "10px",
                           border: "none",
-                          backgroundColor: "#22C55E",
-                          color: "#06120A",
-                          fontWeight: 800,
+                          backgroundColor: "#157F56",
+                          color: "#FFFFFF",
+                          fontWeight: 600,
                           fontSize: "14px",
                           cursor: indSending ? "wait" : "pointer",
                         }}
                       >
-                        {indSending ? "Enviando..." : "Confirmar Indicação"}
+                        {indSending ? "Enviando..." : "Confirmar indicação"}
                       </button>
                     </form>
                   </div>
@@ -1127,7 +1174,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     position: "fixed",
                     inset: 0,
                     zIndex: 1000,
-                    backgroundColor: "rgba(0, 0, 0, 0.72)",
+                    backgroundColor: "rgba(22, 22, 20, 0.56)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -1140,23 +1187,26 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     style={{
                       width: "100%",
                       maxWidth: "420px",
-                      borderRadius: "18px",
+                      borderRadius: "16px",
                       backgroundColor: palette.surface,
                       border: `1px solid ${palette.border}`,
-                      padding: "20px",
+                      padding: "24px",
                       color: palette.ink,
                       display: "grid",
-                      gap: "12px",
+                      gap: "14px",
                     }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <strong style={{ fontSize: "17px" }}>💬 Orçamento no WhatsApp</strong>
+                      <strong style={{ fontFamily: "var(--fs-font-display)", fontSize: "17px", fontWeight: 600 }}>
+                        Orçamento no WhatsApp
+                      </strong>
                       <button
                         type="button"
                         onClick={() => setShowQuoteModal(false)}
-                        style={{ background: "transparent", border: "none", color: palette.inkMuted, fontSize: "18px", cursor: "pointer" }}
+                        aria-label="Fechar"
+                        style={{ background: "transparent", border: "none", color: palette.inkMuted, cursor: "pointer", padding: "4px" }}
                       >
-                        ✕
+                        <X size={18} strokeWidth={1.75} />
                       </button>
                     </div>
                     <form onSubmit={handleSendStorefrontQuote} style={{ display: "grid", gap: "10px" }}>
@@ -1165,10 +1215,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         required
                         value={quoteNeighborhood}
                         onChange={(e) => setQuoteNeighborhood(e.target.value)}
-                        placeholder="1. Qual é o seu bairro?"
+                        placeholder="Seu bairro"
                         style={{
                           padding: "10px 12px",
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           border: `1px solid ${palette.border}`,
                           backgroundColor: palette.surfaceAlt,
                           color: palette.ink,
@@ -1180,10 +1230,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         required
                         value={quoteDetails}
                         onChange={(e) => setQuoteDetails(e.target.value)}
-                        placeholder="2. O que você precisa? (ex.: modelo do aparelho, defeito ou serviço)"
+                        placeholder="Descreva o serviço ou defeito"
                         style={{
                           padding: "10px 12px",
-                          borderRadius: "8px",
+                          borderRadius: "10px",
                           border: `1px solid ${palette.border}`,
                           backgroundColor: palette.surfaceAlt,
                           color: palette.ink,
@@ -1192,7 +1242,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         }}
                       />
                       <div style={{ display: "grid", gap: "6px", fontSize: "12px", color: palette.inkMuted }}>
-                        <span>3. Precisa de visita ou retirada em domicílio?</span>
+                        <span>Precisa de visita ou retirada em domicílio?</span>
                         <div style={{ display: "flex", gap: "8px" }}>
                           {(["sim", "nao"] as const).map((opt) => (
                             <button
@@ -1201,18 +1251,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                               onClick={() => setQuoteNeedsVisit(opt)}
                               style={{
                                 flex: 1,
-                                padding: "8px",
+                                padding: "9px",
                                 borderRadius: "8px",
                                 border:
                                   quoteNeedsVisit === opt
-                                    ? "1.5px solid #22C55E"
+                                    ? "1px solid #157F56"
                                     : `1px solid ${palette.border}`,
                                 backgroundColor:
                                   quoteNeedsVisit === opt
-                                    ? "rgba(34, 197, 94, 0.14)"
+                                    ? "rgba(21, 127, 86, 0.12)"
                                     : palette.surfaceAlt,
                                 color: palette.ink,
-                                fontWeight: 700,
+                                fontWeight: 600,
                                 fontSize: "12px",
                                 cursor: "pointer",
                               }}
@@ -1225,17 +1275,22 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       <button
                         type="submit"
                         style={{
-                          padding: "11px",
-                          borderRadius: "9px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "8px",
+                          padding: "11px 16px",
+                          borderRadius: "10px",
                           border: "none",
-                          backgroundColor: "#22C55E",
-                          color: "#06120A",
-                          fontWeight: 800,
+                          backgroundColor: "#157F56",
+                          color: "#FFFFFF",
+                          fontWeight: 600,
                           fontSize: "14px",
                           cursor: "pointer",
                         }}
                       >
-                        Abrir WhatsApp agora
+                        <MessageCircle size={15} strokeWidth={1.75} />
+                        Enviar orçamento no WhatsApp
                       </button>
                     </form>
                   </div>
@@ -1540,11 +1595,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 }}
               >
                 <div>
-                  <h2 style={{ margin: "0 0 4px", fontSize: "18px", fontWeight: 700 }}>
-                    Avaliações &amp; Indicações de Vizinhos
+                  <h2
+                    style={{
+                      margin: "0 0 4px",
+                      fontFamily: "var(--fs-font-display)",
+                      fontSize: "18px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    Avaliações e indicações de vizinhos
                   </h2>
                   <p style={{ margin: 0, fontSize: "13px", color: palette.inkMuted }}>
-                    Notas reais de clientes — selo <strong>✓ Serviço Verificado</strong> para quem avaliou direto pelo recibo.
+                    Notas reais de clientes — selo <strong style={{ color: palette.ink }}>Serviço verificado</strong> para quem avaliou pelo recibo.
                   </p>
                 </div>
                 <button
@@ -1554,17 +1616,21 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     setIndMsg(null);
                   }}
                   style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
                     padding: "9px 14px",
-                    borderRadius: "9px",
+                    borderRadius: "8px",
                     border: "none",
-                    backgroundColor: "#22C55E",
-                    color: "#06120A",
+                    backgroundColor: "#157F56",
+                    color: "#FFFFFF",
                     fontSize: "13px",
-                    fontWeight: 800,
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
-                  ⭐ Avaliar e Indicar
+                  <Star size={14} strokeWidth={1.75} />
+                  Avaliar e indicar
                 </button>
               </div>
 
@@ -1579,31 +1645,56 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     }}
                   >
                     <div style={{ textAlign: "center" }}>
-                      <div style={{ fontSize: "38px", fontWeight: 800, lineHeight: 1, color: "#EAB308" }}>
+                      <div
+                        style={{
+                          fontFamily: "var(--fs-font-mono)",
+                          fontVariantNumeric: "tabular-nums",
+                          fontSize: "34px",
+                          fontWeight: 500,
+                          lineHeight: 1,
+                          color: palette.ink,
+                        }}
+                      >
                         {indSummary.rating_avg.toFixed(1)}
                       </div>
-                      <div style={{ fontSize: "15px", color: "#EAB308", marginTop: "4px" }}>
-                        {"★".repeat(Math.round(indSummary.rating_avg))}
+                      <div
+                        style={{
+                          display: "inline-flex",
+                          gap: "2px",
+                          marginTop: "6px",
+                        }}
+                      >
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Star
+                            key={s}
+                            size={14}
+                            fill={s <= Math.round(indSummary.rating_avg) ? "#B45309" : "transparent"}
+                            color={s <= Math.round(indSummary.rating_avg) ? "#B45309" : palette.border}
+                            strokeWidth={1.5}
+                          />
+                        ))}
                       </div>
-                      <div style={{ fontSize: "12px", color: palette.inkMuted, marginTop: "4px" }}>
+                      <div className="fs-tabular" style={{ fontSize: "12px", color: palette.inkMuted, marginTop: "4px" }}>
                         {indSummary.total} {indSummary.total === 1 ? "avaliação" : "avaliações"}
                         {indSummary.verified_count > 0
-                          ? ` • ${indSummary.verified_count} verificada${indSummary.verified_count === 1 ? "" : "s"}`
+                          ? ` · ${indSummary.verified_count} verificada${indSummary.verified_count === 1 ? "" : "s"}`
                           : ""}
                       </div>
                     </div>
 
-                    <div style={{ display: "grid", gap: "5px" }}>
+                    <div style={{ display: "grid", gap: "6px" }}>
                       {(["5", "4", "3", "2", "1"] as const).map((starKey) => {
                         const count = indSummary.breakdown[starKey];
                         const pct = indSummary.total > 0 ? Math.round((count / indSummary.total) * 100) : 0;
                         return (
-                          <div key={starKey} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-                            <span style={{ width: "26px", color: palette.inkMuted, fontWeight: 600 }}>{starKey}★</span>
+                          <div key={starKey} className="fs-tabular" style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                            <span style={{ width: "22px", color: palette.inkMuted, fontWeight: 500, fontFamily: "var(--fs-font-mono)" }}>
+                              {starKey}
+                            </span>
                             <div
                               style={{
                                 flex: 1,
-                                height: "7px",
+                                height: "6px",
                                 borderRadius: "999px",
                                 backgroundColor: palette.surfaceAlt,
                                 overflow: "hidden",
@@ -1613,12 +1704,12 @@ export function BookingAppShell(props: BookingAppShellProps) {
                                 style={{
                                   width: `${pct}%`,
                                   height: "100%",
-                                  backgroundColor: "#EAB308",
+                                  backgroundColor: "#B45309",
                                   borderRadius: "999px",
                                 }}
                               />
                             </div>
-                            <span style={{ width: "24px", textAlign: "right", color: palette.inkMuted }}>
+                            <span style={{ width: "24px", textAlign: "right", color: palette.inkMuted, fontFamily: "var(--fs-font-mono)" }}>
                               {count}
                             </span>
                           </div>
@@ -1628,20 +1719,26 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   </div>
 
                   {indSummary.top_tags.length > 0 ? (
-                    <div style={{ display: "flex", gap: "7px", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                       {indSummary.top_tags.map((item) => (
                         <span
                           key={item.tag}
+                          className="fs-tabular"
                           style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
                             fontSize: "12px",
-                            fontWeight: 700,
-                            padding: "5px 10px",
-                            borderRadius: "999px",
-                            backgroundColor: "rgba(34, 197, 94, 0.12)",
-                            color: "#16A34A",
+                            fontWeight: 500,
+                            padding: "4px 10px",
+                            borderRadius: "6px",
+                            backgroundColor: "rgba(21, 127, 86, 0.1)",
+                            border: "1px solid rgba(21, 127, 86, 0.22)",
+                            color: "#157F56",
                           }}
                         >
-                          ✓ {item.tag} ({item.count})
+                          <Check size={12} strokeWidth={2} />
+                          {item.tag} ({item.count})
                         </span>
                       ))}
                     </div>
@@ -1652,7 +1749,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       <article
                         key={rev.id}
                         style={{
-                          padding: "14px",
+                          padding: "16px",
                           borderRadius: "12px",
                           backgroundColor: palette.surfaceAlt,
                           border: `1px solid ${palette.border}`,
@@ -1662,29 +1759,42 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                            <strong style={{ fontSize: "14px" }}>{rev.author_name}</strong>
+                            <strong style={{ fontSize: "14px", fontWeight: 600 }}>{rev.author_name}</strong>
                             {rev.author_neighborhood ? (
                               <span style={{ fontSize: "12px", color: palette.inkMuted }}>
-                                • {rev.author_neighborhood}
+                                · {rev.author_neighborhood}
                               </span>
                             ) : null}
                             {rev.verified_service ? (
                               <span
                                 style={{
-                                  fontSize: "10px",
-                                  fontWeight: 800,
-                                  padding: "2px 7px",
-                                  borderRadius: "999px",
-                                  backgroundColor: "rgba(34, 197, 94, 0.16)",
-                                  color: "#16A34A",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  fontSize: "11px",
+                                  fontWeight: 600,
+                                  padding: "2px 8px",
+                                  borderRadius: "6px",
+                                  backgroundColor: "rgba(21, 127, 86, 0.12)",
+                                  border: "1px solid rgba(21, 127, 86, 0.25)",
+                                  color: "#157F56",
                                 }}
                               >
-                                ✓ SERVIÇO VERIFICADO
+                                <BadgeCheck size={12} strokeWidth={1.85} />
+                                Serviço verificado
                               </span>
                             ) : null}
                           </div>
-                          <span style={{ fontSize: "13px", color: "#EAB308", fontWeight: 700 }}>
-                            {"★".repeat(rev.rating)}
+                          <span style={{ display: "inline-flex", gap: "2px" }} aria-label={`${rev.rating} de 5 estrelas`}>
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                size={13}
+                                fill={s <= rev.rating ? "#B45309" : "transparent"}
+                                color={s <= rev.rating ? "#B45309" : palette.border}
+                                strokeWidth={1.5}
+                              />
+                            ))}
                           </span>
                         </div>
 
@@ -1696,7 +1806,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                                 style={{
                                   fontSize: "11px",
                                   padding: "2px 8px",
-                                  borderRadius: "999px",
+                                  borderRadius: "6px",
                                   border: `1px solid ${palette.border}`,
                                   color: palette.inkMuted,
                                 }}
@@ -1708,7 +1818,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         ) : null}
 
                         {rev.comment ? (
-                          <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.5, color: palette.ink }}>
+                          <p style={{ margin: 0, fontSize: "13px", lineHeight: 1.55, color: palette.ink }}>
                             &ldquo;{rev.comment}&rdquo;
                           </p>
                         ) : null}
@@ -1716,15 +1826,16 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         {rev.owner_reply ? (
                           <div
                             style={{
-                              padding: "9px 12px",
+                              padding: "10px 12px",
                               borderRadius: "8px",
-                              borderLeft: `3px solid ${palette.accent}`,
+                              borderLeft: `2px solid ${palette.accent}`,
                               backgroundColor: palette.surface,
                               fontSize: "12px",
                               color: palette.inkMuted,
+                              lineHeight: 1.5,
                             }}
                           >
-                            <strong style={{ color: palette.ink }}>
+                            <strong style={{ color: palette.ink, fontWeight: 600 }}>
                               Resposta de {props.displayName}:
                             </strong>{" "}
                             {rev.owner_reply}
