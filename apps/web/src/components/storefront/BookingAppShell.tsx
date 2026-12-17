@@ -23,7 +23,6 @@ import {
   Check,
   Clock,
   Copy,
-  CreditCard,
   Home,
   Lock,
   Map as MapIcon,
@@ -35,13 +34,13 @@ import {
   Star,
   ThumbsUp,
   User,
-  Video,
   X,
 } from "lucide-react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { PwaInstallPrompt } from "@/components/PwaInstallPrompt";
 import { ApiClientError, platformApi } from "@/lib/api-client";
 import { inferCategorySlugForBusiness } from "@/lib/directory";
+import { BookingWizard, type WizardStep } from "./BookingWizard";
 import "./storefront.css";
 
 export type ServiceAttendanceMode = "presencial" | "online" | "domicilio";
@@ -86,6 +85,7 @@ interface SavedBookingReceipt {
 }
 
 const MY_BOOKINGS_STORAGE_KEY = "flowsync_customer_bookings_v1";
+const CUSTOMER_PROFILE_STORAGE_KEY = "flowsync_customer_profile_v1";
 
 function formatBrl(cents: number): string {
   return new Intl.NumberFormat("pt-BR", {
@@ -230,6 +230,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
   const upcomingDays = useMemo(() => getNextDays(7), []);
 
   const [activeTab, setActiveTab] = useState<AppTab>("home");
+  const [wizardStep, setWizardStep] = useState<WizardStep>(
+    props.initialProfessionals.length > 1 ? 1 : 2,
+  );
+  const [wizardConfirmedReceipt, setWizardConfirmedReceipt] =
+    useState<SavedBookingReceipt | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
     props.initialServices[0]?.id ?? "",
@@ -401,6 +406,18 @@ export function BookingAppShell(props: BookingAppShellProps) {
     (p) => p.id === selectedProId,
   );
 
+  function openBookingWizard(targetStep?: WizardStep) {
+    const defaultStep: WizardStep =
+      props.initialProfessionals.length > 1 ? 1 : 2;
+    setWizardConfirmedReceipt(null);
+    setBookingError(null);
+    setWizardStep(targetStep ?? defaultStep);
+    setActiveTab("book");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(MY_BOOKINGS_STORAGE_KEY);
@@ -411,7 +428,37 @@ export function BookingAppShell(props: BookingAppShellProps) {
     } catch {
       // Ignore invalid local storage
     }
-  }, []);
+
+    // Auto-fill customer identity from localStorage and/or URL (?nome=&tel=&agendar=1)
+    let savedName = "";
+    let savedPhone = "";
+    try {
+      const profileRaw = localStorage.getItem(CUSTOMER_PROFILE_STORAGE_KEY);
+      if (profileRaw) {
+        const parsed = JSON.parse(profileRaw) as { name?: string; phone?: string };
+        savedName = parsed.name?.trim() ?? "";
+        savedPhone = parsed.phone?.trim() ?? "";
+      }
+    } catch {
+      // Ignore invalid local storage
+    }
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const urlName = (params.get("nome") ?? params.get("name") ?? "").trim();
+      const urlPhone = (params.get("tel") ?? params.get("phone") ?? "").trim();
+      const autoBook = params.get("agendar") === "1" || params.get("book") === "1";
+
+      const finalName = urlName || savedName;
+      const finalPhone = urlPhone || savedPhone;
+      if (finalName) setCustomerName(finalName);
+      if (finalPhone) setCustomerPhone(finalPhone);
+      if (autoBook && props.serviceMode !== "quote") {
+        setWizardStep(props.initialProfessionals.length > 1 ? 1 : 2);
+        setActiveTab("book");
+      }
+    }
+  }, [props.initialProfessionals.length, props.serviceMode]);
 
   useEffect(() => {
     if (!selectedServiceId || !selectedDate) return;
@@ -528,6 +575,20 @@ export function BookingAppShell(props: BookingAppShellProps) {
         payment_handoff: result.payment_handoff,
       };
       setLatestReceipt(receipt);
+      setWizardConfirmedReceipt(receipt);
+      try {
+        if (customerName.trim() || customerPhone.trim()) {
+          localStorage.setItem(
+            CUSTOMER_PROFILE_STORAGE_KEY,
+            JSON.stringify({
+              name: customerName.trim(),
+              phone: customerPhone.trim(),
+            }),
+          );
+        }
+      } catch {
+        // Ignore storage errors
+      }
       setSavedBookings((prev) => {
         const next = [receipt, ...prev].slice(0, 15);
         try {
@@ -537,12 +598,9 @@ export function BookingAppShell(props: BookingAppShellProps) {
         }
         return next;
       });
-      setCustomerName("");
-      setCustomerPhone("");
       setPetName("");
       setPetAlerts("");
       setSelectedTime("");
-      setActiveTab("my_bookings");
     } catch (err) {
       if (err instanceof ApiClientError) {
         setBookingError(err.message);
@@ -594,7 +652,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
         setSelectedProId(booking.professional_id);
         setCustomerName(booking.customer_name.replace(/\s*\(Pet:[^)]+\)\s*$/, ""));
         setCustomerPhone(booking.customer_phone);
-        setActiveTab("book");
+        openBookingWizard(3);
       } else {
         setManageFeedback(
           `Horário de ${booking.date} às ${booking.start_time} cancelado com sucesso.`,
@@ -931,7 +989,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                   <button
                     type="button"
                     data-agent-action="start-booking"
-                    onClick={() => setActiveTab("book")}
+                    onClick={() => openBookingWizard()}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
@@ -1423,7 +1481,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                     className="fs-sf-card fs-sf-interactive"
                     onClick={() => {
                       setSelectedProId(pro.id);
-                      setActiveTab("book");
+                      openBookingWizard(2);
                     }}
                     style={{
                       textAlign: "left",
@@ -1606,7 +1664,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
                         className="fs-sf-btn"
                         onClick={() => {
                           setSelectedServiceId(service.id);
-                          setActiveTab("book");
+                          openBookingWizard(
+                            props.initialProfessionals.length > 1 && !selectedProId
+                              ? 1
+                              : 3,
+                          );
                         }}
                         style={{
                           padding: "7px 14px",
@@ -2020,7 +2082,11 @@ export function BookingAppShell(props: BookingAppShellProps) {
                       className="fs-sf-btn"
                       onClick={() => {
                         setSelectedServiceId(service.id);
-                        setActiveTab("book");
+                        openBookingWizard(
+                          props.initialProfessionals.length > 1 && !selectedProId
+                            ? 1
+                            : 3,
+                        );
                       }}
                       style={{
                         padding: "9px 16px",
@@ -2040,496 +2106,57 @@ export function BookingAppShell(props: BookingAppShellProps) {
           </section>
         ) : null}
 
-        {/* BOOKING FLOW TAB */}
+        {/* BOOKING FLOW TAB — 4-Step Guided Wizard + Visual Ticket */}
         {activeTab === "book" ? (
-          <section id="agendamento">
-            <h2
-              style={{
-                margin: "0 0 18px",
-                fontFamily: "var(--fs-font-display)",
-                fontSize: "22px",
-                fontWeight: 600,
-              }}
-            >
-              Agendar horário
-            </h2>
-
-            <form
-              onSubmit={handleConfirmBooking}
-              data-agent-form="booking"
-              style={{ display: "flex", flexDirection: "column", gap: "20px" }}
-            >
-              {/* Step 1: Service & Specialist */}
-              <div
-                className="fs-sf-card"
-                style={{
-                  backgroundColor: palette.surface,
-                  border: `1px solid ${palette.border}`,
-                  padding: "20px",
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                  gap: "16px",
-                }}
-              >
-                <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                  Serviço
-                  <select
-                    name="service_id"
-                    value={selectedServiceId}
-                    onChange={(e) => setSelectedServiceId(e.target.value)}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      border: `1px solid ${palette.border}`,
-                      backgroundColor: palette.surfaceAlt,
-                      color: palette.ink,
-                      fontSize: "14px",
-                    }}
-                  >
-                    {props.initialServices.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.duration_minutes} min) — {formatBrl(s.price_cents)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                  Profissional
-                  <select
-                    name="professional_id"
-                    value={selectedProId}
-                    onChange={(e) => setSelectedProId(e.target.value)}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      border: `1px solid ${palette.border}`,
-                      backgroundColor: palette.surfaceAlt,
-                      color: palette.ink,
-                      fontSize: "14px",
-                    }}
-                  >
-                    <option value="">Qualquer profissional disponível</option>
-                    {props.initialProfessionals.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} — {p.specialty}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {/* Step 2: Day Strip & Available Slots */}
-              <div
-                className="fs-sf-card"
-                style={{
-                  backgroundColor: palette.surface,
-                  border: `1px solid ${palette.border}`,
-                  padding: "20px",
-                }}
-              >
-                <div style={{ fontFamily: "var(--fs-font-display)", fontSize: "15px", fontWeight: 600, marginBottom: "12px" }}>
-                  Escolha o dia
-                </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(7, minmax(64px, 1fr))",
-                    gap: "8px",
-                    overflowX: "auto",
-                    marginBottom: "20px",
-                  }}
-                >
-                  {upcomingDays.map((d) => {
-                    const active = selectedDate === d.iso;
-                    return (
-                      <button
-                        key={d.iso}
-                        type="button"
-                        onClick={() => setSelectedDate(d.iso)}
-                        style={{
-                          padding: "10px 6px",
-                          borderRadius: "10px",
-                          border: `1px solid ${active ? palette.accent : palette.border}`,
-                          backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                          color: active ? palette.accentText : palette.ink,
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: "2px",
-                        }}
-                      >
-                        <span style={{ fontSize: "11px", opacity: 0.8 }}>
-                          {d.weekday}
-                        </span>
-                        <strong style={{ fontFamily: "var(--fs-font-mono)", fontSize: "16px", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                          {d.day}
-                        </strong>
-                        <span style={{ fontSize: "11px", opacity: 0.75 }}>{d.month}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div style={{ fontFamily: "var(--fs-font-display)", fontSize: "15px", fontWeight: 600, marginBottom: "12px" }}>
-                  Horários disponíveis
-                </div>
-
-                {loadingSlots ? (
-                  <p style={{ margin: 0, fontSize: "13px", color: palette.inkMuted }}>
-                    Consultando agenda em tempo real...
-                  </p>
-                ) : (
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fill, minmax(88px, 1fr))",
-                      gap: "8px",
-                    }}
-                  >
-                    {uniqueTimeSlots.map((slot) => {
-                      const chosen = selectedTime === slot.time;
-                      return (
-                        <button
-                          key={slot.time}
-                          type="button"
-                          disabled={!slot.available}
-                          className="fs-sf-slot"
-                          onClick={() => setSelectedTime(slot.time)}
-                          style={{
-                            border: `1px solid ${
-                              chosen
-                                ? palette.accent
-                                : slot.available
-                                  ? palette.border
-                                  : "transparent"
-                            }`,
-                            backgroundColor: chosen
-                              ? palette.accent
-                              : slot.available
-                                ? palette.surfaceAlt
-                                : "transparent",
-                            color: chosen
-                              ? palette.accentText
-                              : slot.available
-                                ? palette.ink
-                                : palette.inkMuted,
-                            opacity: slot.available ? 1 : 0.35,
-                            textDecoration: slot.available ? "none" : "line-through",
-                            cursor: slot.available ? "pointer" : "not-allowed",
-                          }}
-                        >
-                          {slot.time}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Step 3: Customer Info, Payment Preference & Summary */}
-              <div
-                className="fs-sf-card"
-                style={{
-                  backgroundColor: palette.surface,
-                  border: `1px solid ${palette.border}`,
-                  padding: "20px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "16px",
-                }}
-              >
-                <div style={{ fontFamily: "var(--fs-font-display)", fontSize: "15px", fontWeight: 600 }}>
-                  {isLiberalPro
-                    ? "Modalidade, seus dados e confirmação"
-                    : "Seus dados e forma de pagamento"}
-                </div>
-
-                {availableModes.length > 0 ? (
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: `repeat(${availableModes.length}, minmax(130px, 1fr))`,
-                      gap: "10px",
-                    }}
-                  >
-                    {availableModes.map((mode) => {
-                      const active = attendanceMode === mode;
-                      const label =
-                        mode === "online"
-                          ? "Online (vídeo)"
-                          : mode === "domicilio"
-                            ? "Em domicílio"
-                            : "Presencial";
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => setAttendanceMode(mode)}
-                          style={{
-                            padding: "10px 12px",
-                            borderRadius: "10px",
-                            border: `1px solid ${active ? palette.accent : palette.border}`,
-                            backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                            color: active ? palette.accentText : palette.ink,
-                            fontSize: "13px",
-                            fontWeight: 600,
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "8px",
-                          }}
-                        >
-                          {mode === "online" ? (
-                            <Video
-                              size={15}
-                              color={active ? palette.accentText : palette.inkMuted}
-                              strokeWidth={1.75}
-                            />
-                          ) : (
-                            <MapPin
-                              size={15}
-                              color={active ? palette.accentText : palette.inkMuted}
-                              strokeWidth={1.75}
-                            />
-                          )}
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "14px",
-                  }}
-                >
-                  <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                    {isPetStore ? "Nome do Tutor" : "Nome completo"}
-                    <input
-                      type="text"
-                      name="customer_name"
-                      required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder={isPetStore ? "Ex.: Fernanda Castro" : "Ex.: Pedro Henrique"}
-                      style={{
-                        padding: "11px 12px",
-                        borderRadius: "10px",
-                        border: `1px solid ${palette.border}`,
-                        backgroundColor: palette.surfaceAlt,
-                        color: palette.ink,
-                        fontSize: "14px",
-                      }}
-                    />
-                  </label>
-
-                  <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                    WhatsApp
-                    <input
-                      type="tel"
-                      name="customer_phone"
-                      required
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="(85) 99999-0000"
-                      style={{
-                        padding: "11px 12px",
-                        borderRadius: "10px",
-                        border: `1px solid ${palette.border}`,
-                        backgroundColor: palette.surfaceAlt,
-                        color: palette.ink,
-                        fontSize: "14px",
-                      }}
-                    />
-                  </label>
-
-                  {isPetStore ? (
-                    <>
-                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                        Nome do Pet
-                        <input
-                          type="text"
-                          name="pet_name"
-                          required
-                          value={petName}
-                          onChange={(e) => setPetName(e.target.value)}
-                          placeholder="Ex.: Thor, Mel, Luna"
-                          style={{
-                            padding: "11px 12px",
-                            borderRadius: "10px",
-                            border: `1px solid ${palette.border}`,
-                            backgroundColor: palette.surfaceAlt,
-                            color: palette.ink,
-                            fontSize: "14px",
-                          }}
-                        />
-                      </label>
-
-                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600 }}>
-                        Porte do Pet
-                        <select
-                          name="pet_details"
-                          value={petDetails}
-                          onChange={(e) => setPetDetails(e.target.value)}
-                          style={{
-                            padding: "11px 12px",
-                            borderRadius: "10px",
-                            border: `1px solid ${palette.border}`,
-                            backgroundColor: palette.surfaceAlt,
-                            color: palette.ink,
-                            fontSize: "14px",
-                          }}
-                        >
-                          <option value="Porte Pequeno (até 10kg)">Porte Pequeno (até 10kg)</option>
-                          <option value="Porte Médio (10kg a 25kg)">Porte Médio (10kg a 25kg)</option>
-                          <option value="Porte Grande (acima de 25kg)">Porte Grande (acima de 25kg)</option>
-                          <option value="Gato (Felino)">Gato (Felino)</option>
-                        </select>
-                      </label>
-
-                      <label style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px", fontWeight: 600, gridColumn: "1 / -1" }}>
-                        Raça, alergias ou alertas (opcional)
-                        <input
-                          type="text"
-                          name="pet_alerts"
-                          value={petAlerts}
-                          onChange={(e) => setPetAlerts(e.target.value)}
-                          placeholder="Ex.: Shih-tzu • Alergia a perfume • Medo de secador"
-                          style={{
-                            padding: "11px 12px",
-                            borderRadius: "10px",
-                            border: `1px solid ${palette.border}`,
-                            backgroundColor: palette.surfaceAlt,
-                            color: palette.ink,
-                            fontSize: "14px",
-                          }}
-                        />
-                      </label>
-                    </>
-                  ) : null}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
-                  {(
-                    [
-                      ["pay_on_site", "Pagar no Local"],
-                      ["pix_psp", "Sinal via Pix"],
-                      ["card_psp", "Cartão Online"],
-                    ] as const
-                  ).map(([method, label]) => {
-                    const active = paymentMethod === method;
-                    return (
-                      <button
-                        key={method}
-                        type="button"
-                        onClick={() => setPaymentMethod(method)}
-                        style={{
-                          padding: "11px 12px",
-                          borderRadius: "10px",
-                          border: `1px solid ${active ? palette.accent : palette.border}`,
-                          backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                          color: active ? palette.accentText : palette.ink,
-                          fontSize: "13px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: "8px",
-                        }}
-                      >
-                        <CreditCard
-                          size={15}
-                          color={active ? palette.accentText : palette.inkMuted}
-                          strokeWidth={1.75}
-                        />
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Receipt Summary */}
-                {selectedService ? (
-                  <div
-                    style={{
-                      backgroundColor: palette.surfaceAlt,
-                      border: `1px solid ${palette.border}`,
-                      borderRadius: "12px",
-                      padding: "14px 16px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "12px",
-                    }}
-                  >
-                    <div style={{ fontSize: "13px", color: palette.inkMuted }}>
-                      <strong style={{ color: palette.ink, fontWeight: 600 }}>{selectedService.name}</strong>
-                      <div style={{ marginTop: "2px" }}>
-                        {selectedPro ? selectedPro.name : "Primeiro disponível"} ·{" "}
-                        {selectedDate} {selectedTime ? `às ${selectedTime}` : "(selecione o horário)"}
-                      </div>
-                    </div>
-                    <strong
-                      style={{
-                        fontFamily: "var(--fs-font-mono)",
-                        fontSize: "19px",
-                        fontWeight: 500,
-                        color: palette.ink,
-                        fontVariantNumeric: "tabular-nums",
-                      }}
-                    >
-                      {formatBrl(selectedService.price_cents)}
-                    </strong>
-                  </div>
-                ) : null}
-
-                {bookingError ? (
-                  <div
-                    role="alert"
-                    style={{
-                      padding: "12px 14px",
-                      borderRadius: "10px",
-                      backgroundColor: "rgba(185, 28, 28, 0.12)",
-                      border: "1px solid rgba(185, 28, 28, 0.25)",
-                      color: palette.isDark ? "#FCA5A5" : "#B91C1C",
-                      fontSize: "13px",
-                      fontWeight: 500,
-                    }}
-                  >
-                    {bookingError}
-                  </div>
-                ) : null}
-
-                <button
-                  type="submit"
-                  className="fs-sf-btn"
-                  disabled={submitting || !selectedTime}
-                  style={{
-                    padding: "13px 20px",
-                    borderRadius: "10px",
-                    border: "none",
-                    backgroundColor: palette.accent,
-                    color: palette.accentText,
-                    fontSize: "14px",
-                    cursor: submitting || !selectedTime ? "not-allowed" : "pointer",
-                    opacity: submitting || !selectedTime ? 0.55 : 1,
-                  }}
-                >
-                  {submitting
-                    ? "Confirmando horário..."
-                    : "Confirmar agendamento"}
-                </button>
-              </div>
-            </form>
-          </section>
+          <BookingWizard
+            displayName={props.displayName}
+            address={props.address}
+            businessPhone={props.phone}
+            isPetStore={isPetStore}
+            isLiberalPro={isLiberalPro}
+            palette={palette}
+            galleryPhotos={props.galleryPhotos}
+            professionals={props.initialProfessionals}
+            services={props.initialServices}
+            categories={categories}
+            availableModes={availableModes}
+            upcomingDays={upcomingDays}
+            uniqueTimeSlots={uniqueTimeSlots}
+            loadingSlots={loadingSlots}
+            step={wizardStep}
+            onChangeStep={setWizardStep}
+            selectedProId={selectedProId}
+            onSelectProId={setSelectedProId}
+            selectedServiceId={selectedServiceId}
+            onSelectServiceId={setSelectedServiceId}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+            selectedTime={selectedTime}
+            onSelectTime={setSelectedTime}
+            attendanceMode={attendanceMode}
+            onSelectAttendanceMode={setAttendanceMode}
+            paymentMethod={paymentMethod}
+            onSelectPaymentMethod={setPaymentMethod}
+            customerName={customerName}
+            onChangeCustomerName={setCustomerName}
+            customerPhone={customerPhone}
+            onChangeCustomerPhone={setCustomerPhone}
+            petName={petName}
+            onChangePetName={setPetName}
+            petDetails={petDetails}
+            onChangePetDetails={setPetDetails}
+            petAlerts={petAlerts}
+            onChangePetAlerts={setPetAlerts}
+            submitting={submitting}
+            bookingError={bookingError}
+            confirmedReceipt={wizardConfirmedReceipt}
+            onSubmitBooking={handleConfirmBooking}
+            onResetConfirmed={() => openBookingWizard()}
+            onGoToMyBookings={() => {
+              setWizardConfirmedReceipt(null);
+              setActiveTab("my_bookings");
+            }}
+          />
         ) : null}
 
         {/* MY BOOKINGS TAB */}
@@ -2672,7 +2299,7 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 <button
                   type="button"
                   className="fs-sf-btn"
-                  onClick={() => setActiveTab("book")}
+                  onClick={() => openBookingWizard()}
                   style={{
                     padding: "10px 18px",
                     borderRadius: "10px",
@@ -2844,7 +2471,10 @@ export function BookingAppShell(props: BookingAppShellProps) {
                 key={tabKey}
                 type="button"
                 className="fs-sf-tab-btn"
-                onClick={() => setActiveTab(tabKey)}
+                onClick={() => {
+                  if (tabKey === "book") openBookingWizard();
+                  else setActiveTab(tabKey);
+                }}
                 style={{
                   backgroundColor: active ? palette.accentSoft : "transparent",
                   color: active ? palette.accent : palette.inkMuted,
